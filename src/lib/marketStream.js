@@ -86,6 +86,19 @@ function collectPayloads(value) {
   return []
 }
 
+function collectTypedEvents(value, type) {
+  const parsed = parseJson(value)
+  if (Array.isArray(parsed)) return parsed.flatMap((item) => collectTypedEvents(item, type))
+  if (!parsed || typeof parsed !== 'object') return []
+  if (parsed.type === type) return [parsed]
+  return Object.values(parsed).flatMap((item) => collectTypedEvents(item, type))
+}
+
+export function normalizeMarketStatusEvent(message) {
+  const source = message?.event ?? message
+  return collectTypedEvents(source, 'market_status')[0] || null
+}
+
 function firstNumber(payload, keys) {
   for (const key of keys) {
     const value = Number(payload[key])
@@ -144,11 +157,11 @@ export function normalizeMarketEvents(message, symbolByInstrumentKey = new Map()
   }))
 }
 
-export async function connectToMarketStream({ onEvent, onError, onStatus }) {
+export async function connectToMarketStream({ instruments, onEvent, onMarketStatus, onError, onStatus }) {
   configureAmplify()
   onStatus?.('connecting')
 
-  const trackedInstruments = getTrackedInstruments()
+  const trackedInstruments = cleanInstruments(instruments?.length ? instruments : getTrackedInstruments())
   const tracked = new Set(trackedInstruments.map((item) => item.symbol))
   const symbolByInstrumentKey = new Map(trackedInstruments.filter((item) => item.instrumentKey).map((item) => [item.instrumentKey, item.symbol]))
   let eventChannel
@@ -158,6 +171,8 @@ export async function connectToMarketStream({ onEvent, onError, onStatus }) {
     eventChannel = await events.connect(channel)
     subscription = eventChannel.subscribe({
       next(message) {
+        const marketStatus = normalizeMarketStatusEvent(message)
+        if (marketStatus) onMarketStatus?.(marketStatus)
         for (const tick of normalizeMarketEvents(message, symbolByInstrumentKey)) {
           if (!tracked.size || tracked.has(tick.symbol)) onEvent?.(tick)
         }

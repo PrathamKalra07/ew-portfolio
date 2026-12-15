@@ -15,18 +15,17 @@ export function useWatchlists() {
   const instrumentKeys = useMemo(() => new Set(items.map((item) => item.instrumentKey)), [items])
 
   const open = useCallback(async (id) => {
-    if (!id) { setSelectedId(''); setItems([]); market.updateInstruments([]); return }
+    if (!id) { setSelectedId(''); setItems([]); return }
     setLoading(true)
     setError('')
     try {
       const nextItems = normalizeWatchlistItems(await getWatchlist(id))
       setSelectedId(String(id))
       setItems(nextItems)
-      market.updateInstruments(nextItems)
       if (nextItems.some((item) => !item.symbol)) setError('Some items are missing trading_symbol, so live quotes cannot be matched.')
     } catch (requestError) { setError(requestError.message) }
     finally { setLoading(false) }
-  }, [market])
+  }, [])
 
   const reload = useCallback(async (preferredId) => {
     setLoading(true)
@@ -35,8 +34,14 @@ export function useWatchlists() {
       const rows = await listWatchlists()
       setWatchlists(rows)
       const next = rows.find((item) => String(item.id) === String(preferredId)) ?? rows.find((item) => String(item.id) === String(selectedId)) ?? rows.find((item) => item.isDefault) ?? rows[0]
-      if (next) await open(next.id)
-      else { setSelectedId(''); setItems([]); market.updateInstruments([]) }
+      if (next) {
+        const loaded = await Promise.all(rows.map(async (row) => ({ id: String(row.id), items: normalizeWatchlistItems(await getWatchlist(row.id)) })))
+        market.updateInstruments(loaded.flatMap((row) => row.items))
+        const selectedItems = loaded.find((row) => row.id === String(next.id))?.items ?? []
+        setSelectedId(String(next.id))
+        setItems(selectedItems)
+        if (selectedItems.some((item) => !item.symbol)) setError('Some items are missing trading_symbol, so live quotes cannot be matched.')
+      } else { setSelectedId(''); setItems([]); market.updateInstruments([]) }
     } catch (requestError) { setError(requestError.message) }
     finally { setLoading(false) }
   }, [market, open, selectedId])
@@ -66,7 +71,7 @@ export function useWatchlists() {
     setError('')
     try {
       await addWatchlistItem({ instrumentKey: stock.instrumentKey, stockName: stock.name, tradingSymbol: stock.symbol }, targetWatchlistId)
-      if (String(targetWatchlistId) === String(selectedId)) await open(selectedId)
+      await reload(targetWatchlistId)
       return true
     } catch (requestError) { setError(requestError.message); return false }
     finally { setPendingAction('') }
@@ -75,7 +80,7 @@ export function useWatchlists() {
   async function removeStock(item) {
     setPendingAction(`remove:${item.id}`)
     setError('')
-    try { await deleteWatchlistItem(selectedId, item.id); await open(selectedId) }
+    try { await deleteWatchlistItem(selectedId, item.id); await reload(selectedId) }
     catch (requestError) { setError(requestError.message) }
     finally { setPendingAction('') }
   }

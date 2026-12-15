@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import DataSourceIndicator from '../DataSourceIndicator'
 import Icon from '../ui/Icon'
 import WatchlistTable from './WatchlistTable'
@@ -9,9 +10,9 @@ function WatchlistTabs({ watchlists, selectedId, onSelect }) {
       {watchlists.map((item) => {
         const active = String(item.id) === String(selectedId)
         return (
-          <button key={item.id} type="button" role="tab" aria-selected={active} onClick={() => onSelect(item.id)} className={`shrink-0 rounded-xl px-4 py-2.5 text-[11px] font-black transition ${active ? 'bg-ink text-white shadow-soft' : 'border border-ink/[.07] bg-white text-ink/45 hover:border-ink/20 hover:text-ink'}`}>
+          <button key={item.id} type="button" role="tab" aria-selected={active} onClick={() => onSelect(item.id)} className={`shrink-0 rounded-xl px-4 py-2.5 text-[11px] font-black transition ${active ? 'bg-lavender text-cobalt shadow-sm' : 'border border-ink/[.07] bg-white text-ink/45 hover:border-cobalt/20 hover:text-cobalt'}`}>
             {item.name}
-            {item.isDefault && <span className={`ml-2 text-[8px] uppercase tracking-wider ${active ? 'text-gold' : 'text-cobalt'}`}>Default</span>}
+            {item.isDefault && <span className="ml-2 text-[8px] uppercase tracking-wider text-cobalt/70">Default</span>}
           </button>
         )
       })}
@@ -56,11 +57,11 @@ function SearchResult({ item, watchlists, pendingAction, onAdd }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t border-ink/[.06] px-5 py-4 first:border-0 sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+      <Link to={`/stocks/${encodeURIComponent(item.symbol)}?exchange=${encodeURIComponent(item.exchange || 'NSE')}`} state={{ name: item.name }} className="flex min-w-0 items-center gap-3 rounded-lg group">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mist text-[10px] font-black text-forest">{item.symbol.slice(0, 2)}</span>
-        <div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-black">{item.symbol}</p><span className="rounded-md bg-cobalt/10 px-1.5 py-0.5 text-[8px] font-black text-cobalt">{item.exchange}</span></div><p className="mt-1 truncate text-[11px] text-ink/40">{item.name}</p></div>
-      </div>
-      <button type="button" onClick={() => setMenuOpen((value) => !value)} disabled={!watchlists.length} className="inline-flex h-9 items-center gap-2 rounded-xl bg-ink px-3 text-[10px] font-black text-white transition hover:-translate-y-0.5 disabled:bg-mist disabled:text-ink/25"><Icon name="plus" className="h-3.5 w-3.5" />Add to...</button>
+        <div className="min-w-0"><div className="flex items-center gap-2"><p className="truncate text-sm font-black group-hover:text-cobalt">{item.symbol}</p><span className="rounded-md bg-cobalt/10 px-1.5 py-0.5 text-[8px] font-black text-cobalt">{item.exchange}</span></div><p className="mt-1 truncate text-[11px] text-ink/40">{item.name}</p></div>
+      </Link>
+      <button type="button" onClick={() => setMenuOpen((value) => !value)} disabled={!watchlists.length} className="inline-flex h-9 items-center gap-2 rounded-xl bg-cobalt px-3 text-[10px] font-black text-white shadow-sm transition hover:-translate-y-0.5 disabled:bg-mist disabled:text-ink/25"><Icon name="plus" className="h-3.5 w-3.5" />Add to...</button>
       {menuOpen && <AddDestinationMenu stock={item} watchlists={watchlists} pendingAction={pendingAction} onAdd={onAdd} onClose={() => setMenuOpen(false)} />}
     </div>
   )
@@ -92,7 +93,7 @@ export default function UnifiedWatchlistPanel({ watchlist, search, market }) {
       <div className="border-b border-ink/[.07] p-5 sm:p-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
           <div className="shrink-0">
-            <div className="flex items-center gap-2"><p className="eyebrow">Market workspace</p><DataSourceIndicator source={market.marketOpen ? 'fargate' : 'lambda'} /></div>
+            <div className="flex items-center gap-2"><p className="eyebrow">Market workspace</p><DataSourceIndicator source={market.live ? 'fargate' : 'lambda'} /></div>
             <h2 className="mt-2 text-xl font-black tracking-[-.025em]">Watchlists</h2>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center">

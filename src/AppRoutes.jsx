@@ -8,6 +8,8 @@ const PortfolioPage = lazy(() => import('./components/dashboard/PortfolioPage'))
 const NewsPage = lazy(() => import('./components/dashboard/NewsPage'))
 const ResearchPage = lazy(() => import('./components/dashboard/ResearchPage'))
 const SettingsPage = lazy(() => import('./components/dashboard/SettingsPage'))
+const StockDetailPage = lazy(() => import('./components/dashboard/StockDetailPage'))
+const MarketTrendsPage = lazy(() => import('./components/dashboard/MarketTrendsPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 
 function PageLoader() {
@@ -30,6 +32,8 @@ export default function AppRoutes() {
           <Route path="/recommendations" element={<LazyPage><ResearchPage /></LazyPage>} />
           <Route path="/research" element={<Navigate to="/recommendations" replace />} />
           <Route path="/settings" element={<LazyPage><SettingsPage /></LazyPage>} />
+          <Route path="/stocks/:symbol" element={<LazyPage><StockDetailPage /></LazyPage>} />
+          <Route path="/market-trends" element={<LazyPage><MarketTrendsPage /></LazyPage>} />
           <Route path="/admin" element={<Navigate to="/settings" replace />} />
         </Route>
       </Route>

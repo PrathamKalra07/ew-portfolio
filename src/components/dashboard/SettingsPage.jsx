@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getCurrentUserRole, getProfile, inviteUser, listUsers, updateProfile } from '../../lib/settingsApi'
-import { getMarketChannelPath } from '../../lib/marketStream'
 import { useAuth } from '../../contexts/AuthContext'
-import { useMarketData } from '../../contexts/MarketDataContext'
 import DataSourceIndicator from '../DataSourceIndicator'
 
 function normalizeProfile(payload, user) {
@@ -26,8 +24,6 @@ function normalizeProfile(payload, user) {
 
 export default function SettingsPage() {
   const { user } = useAuth()
-  const market = useMarketData()
-  const marketFeed = { connected: market.connected, quotes: market.quoteList }
   const [profile, setProfile] = useState(() => normalizeProfile({}, user))
   const [role, setRole] = useState('user')
   const [users, setUsers] = useState([])
@@ -40,20 +36,6 @@ export default function SettingsPage() {
   const [inviting, setInviting] = useState(false)
   const [inviteMessage, setInviteMessage] = useState('')
   const [inviteError, setInviteError] = useState('')
-  const [symbols, setSymbols] = useState(() => market.symbols.join(', '))
-  const [symbolMessage, setSymbolMessage] = useState('')
-  const [symbolError, setSymbolError] = useState('')
-
-  function saveSymbols(event) {
-    event.preventDefault()
-    setSymbolError('')
-    setSymbolMessage('')
-    try {
-      const saved = market.updateSymbols(symbols)
-      setSymbols(saved.join(', '))
-      setSymbolMessage(`Tracking ${saved.length} symbol${saved.length === 1 ? '' : 's'}. The live connection was refreshed.`)
-    } catch (error) { setSymbolError(error.message) }
-  }
 
   const loadUsers = useCallback(async () => {
     const payload = await listUsers()
@@ -146,23 +128,15 @@ export default function SettingsPage() {
           {profileSuccess && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700" role="status">{profileSuccess}</p>}
         </article>
 
-        <article className="rounded-3xl bg-forest p-6 text-white shadow-card">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">Workspace</p><h2 className="mt-4 font-display text-3xl">Secure by default.</h2><p className="mt-4 text-sm leading-6 text-white/60">Authentication is managed by Cognito. Profile and team operations use your current access token.</p>
-          <div className="mt-7 space-y-4 border-t border-white/10 pt-5 text-sm"><div className="flex justify-between"><span className="text-white/45">Sign-in provider</span><span className="font-semibold">Amazon Cognito</span></div><div className="flex justify-between"><span className="text-white/45">Account role</span><span className="font-semibold capitalize">{role}</span></div><div className="flex justify-between"><span className="text-white/45">Market provider</span><span className="font-semibold">Mock / Upstox-ready</span></div></div>
+        <article className="rounded-3xl border border-white bg-gradient-to-br from-lavender to-sky p-6 text-ink shadow-soft">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cobalt">Workspace</p><h2 className="mt-4 font-display text-3xl">Secure by default.</h2><p className="mt-4 text-sm leading-6 text-ink/55">Authentication is managed by Cognito. Profile and team operations use your current access token.</p>
+          <div className="mt-7 space-y-4 border-t border-white pt-5 text-sm"><div className="flex justify-between"><span className="text-ink/45">Sign-in provider</span><span className="font-semibold">Amazon Cognito</span></div><div className="flex justify-between"><span className="text-ink/45">Account role</span><span className="font-semibold capitalize">{role}</span></div><div className="flex justify-between"><span className="text-ink/45">Market provider</span><span className="font-semibold">Upstox</span></div></div>
         </article>
       </section>
 
-      <section className="rounded-3xl border border-forest/10 bg-white p-6 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-forest/40">Real-time market data</p><h2 className="mt-2 text-xl font-semibold">Tracked NSE symbols</h2><p className="mt-2 text-sm text-forest/50">Enter Upstox trading symbols separated by commas. Matching stocks from each <code>{getMarketChannelPath()}</code> batch will appear in the app.</p></div><span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${marketFeed?.connected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{marketFeed?.connected ? `Live · ${marketFeed.quotes?.length || 0} received` : 'Connecting'}</span></div>
-        <form onSubmit={saveSymbols} className="mt-5 flex flex-col gap-3 sm:flex-row"><input value={symbols} onChange={(event) => setSymbols(event.target.value)} placeholder="RELIANCE, TCS, INFY" className="h-11 flex-1 rounded-xl border border-forest/15 px-3 uppercase outline-none focus:border-forest" /><button type="submit" className="h-11 rounded-xl bg-forest px-6 text-sm font-semibold text-white">Update symbols</button></form>
-        <p className="mt-3 text-xs text-forest/40">The browser subscribes only to this watchlist. Production should also persist the subscription state in S3 and notify the Fargate subscription manager so it can maintain the union of all user watchlists.</p>
-        {symbolError && <p className="mt-3 text-sm text-rose-700" role="alert">{symbolError}</p>}{symbolMessage && <p className="mt-3 text-sm text-emerald-700" role="status">{symbolMessage}</p>}
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2">
         <article className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5"><DataSourceIndicator source="fargate" /><h3 className="mt-4 font-semibold">Market-hours watchlist</h3><p className="mt-2 text-xs leading-5 text-forest/55">Shared Upstox WebSocket subscription, distributed through AppSync Events.</p></article>
         <article className="rounded-2xl border border-sky-200 bg-sky-50/50 p-5"><DataSourceIndicator source="lambda" /><h3 className="mt-4 font-semibold">On-demand market data</h3><p className="mt-2 text-xs leading-5 text-forest/55">Quotes, search, details and historical candles requested through API Gateway.</p></article>
-        <article className="rounded-2xl border border-orange-200 bg-orange-50/50 p-5"><DataSourceIndicator source="demo" /><h3 className="mt-4 font-semibold">Placeholder values</h3><p className="mt-2 text-xs leading-5 text-forest/55">Generated portfolio, prediction or market values that are not backed by production data.</p></article>
       </section>
 
       {role === 'admin' ? (

@@ -74,7 +74,7 @@ export default function LoginPage() {
 
   return (
     <main className="grid min-h-screen bg-cream p-4 text-forest lg:grid-cols-2 lg:p-8">
-      <section className="relative hidden overflow-hidden rounded-l-[2rem] bg-forest p-12 text-white lg:flex lg:flex-col lg:justify-center"><p className="text-xs font-semibold uppercase tracking-[0.24em] text-gold">Wealth, made clear</p><h1 className="mt-6 max-w-lg font-display text-6xl leading-tight">Your financial future, in focus.</h1><p className="mt-6 max-w-md leading-7 text-white/60">Track every investment and make confident decisions from one calm place.</p></section>
+      <section className="relative hidden overflow-hidden rounded-l-[2rem] border border-white bg-gradient-to-br from-lavender via-sky to-mint p-12 text-ink shadow-soft lg:flex lg:flex-col lg:justify-center"><div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/50 blur-3xl" /><div className="relative"><p className="text-xs font-semibold uppercase tracking-[0.24em] text-cobalt">Wealth, made clear</p><h1 className="mt-6 max-w-lg font-display text-6xl leading-tight">Your financial future, in focus.</h1><p className="mt-6 max-w-md leading-7 text-ink/55">Track every investment and make confident decisions from one calm place.</p></div></section>
       <section className="flex items-center justify-center rounded-[2rem] bg-white p-7 shadow-card lg:rounded-l-none lg:p-16">
         <div className="w-full max-w-sm">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-forest/45">{newPasswordRequired ? 'First sign-in' : 'Welcome back'}</p>
