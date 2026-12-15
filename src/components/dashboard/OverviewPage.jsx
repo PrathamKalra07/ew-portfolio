@@ -1,9 +1,9 @@
 import { useMarketData } from '../../contexts/MarketDataContext'
 import { useMarketSnapshot } from '../../hooks/useMarketSnapshot'
 import { useMarketSearch } from '../../hooks/useMarketSearch'
+import { useModelEvidence } from '../../hooks/usePredictions'
 import { useWatchlists } from '../../hooks/useWatchlists'
 import ForecastGrid from '../forecast/ForecastGrid'
-import ModelEvidenceStrip from '../forecast/ModelEvidenceStrip'
 import MarketSnapshotGrid from '../market/MarketSnapshotGrid'
 import UnifiedWatchlistPanel from '../watchlists/UnifiedWatchlistPanel'
 import MarketPulseHero from './MarketPulseHero'
@@ -13,14 +13,14 @@ export default function OverviewPage() {
   const watchlist = useWatchlists()
   const search = useMarketSearch()
   const snapshot = useMarketSnapshot()
+  const evidence = useModelEvidence()
 
   return (
     <div className="space-y-7 xl:space-y-9">
-      <MarketPulseHero market={market} />
+      <MarketPulseHero market={market} accuracy={evidence.accuracy} health={evidence.health} />
       <MarketSnapshotGrid data={snapshot} />
       <UnifiedWatchlistPanel watchlist={watchlist} search={search} market={market} />
-      <ModelEvidenceStrip />
-      <ForecastGrid market={market} />
+      <ForecastGrid watchlist={watchlist} health={evidence.health} />
     </div>
   )
 }

@@ -1,6 +1,8 @@
 import { connectToMarketStream } from './marketStream'
 
-const provider = import.meta.env.VITE_MARKET_DATA_PROVIDER
+// Fargate -> AppSync Events is the sole live market-data provider. REST/Lambda
+// snapshots are controlled by MarketDataContext and are only used as fallback.
+const provider = 'fargate'
 const requestedTickMs = Number(import.meta.env.VITE_MARKET_TICK_MS || 1500)
 const tickMs = Math.min(Math.max(requestedTickMs, 500), 10_000)
 
@@ -104,36 +106,23 @@ function subscribeToMockMarket({ onSnapshot, onTick, onStatus }) {
 }
 
 export function subscribeToMarketData(callbacks) {
-  if (provider === 'mock') {
-    console.log(provider);
-    return subscribeToMockMarket(callbacks)
+  let close = null
+  let cancelled = false
+  connectToMarketStream({
+    instruments: callbacks.instruments,
+    onStatus: callbacks.onStatus,
+    onError: callbacks.onError,
+    onMarketStatus: callbacks.onMarketStatus,
+    onEvent(tick) { callbacks.onTick?.(tick) },
+  }).then((cleanup) => {
+    if (cancelled) cleanup()
+    else close = cleanup
+  }).catch((error) => callbacks.onError?.(error))
+  return () => {
+    cancelled = true
+    callbacks.onStatus?.('closed')
+    return close?.()
   }
-  
-  if (provider === 'appsync' || provider === 'upstox') {
-    console.log(provider);
-    let close = null
-    let cancelled = false
-    const quotes = new Map()
-    connectToMarketStream({
-      onStatus: callbacks.onStatus,
-      onError: callbacks.onError,
-      onEvent(tick) {
-        quotes.set(tick.symbol, tick)
-        callbacks.onTick?.(tick)
-        callbacks.onSnapshot?.([...quotes.values()])
-      },
-    }).then((cleanup) => {
-      if (cancelled) cleanup()
-      else close = cleanup
-    }).catch((error) => callbacks.onError?.(error))
-    return () => {
-      cancelled = true
-      callbacks.onStatus?.('closed')
-      return close?.()
-    }
-  }
-
-  throw new Error(`Market data provider "${provider}" is not implemented yet.`)
 }
 
 export function getMarketDataProvider() {

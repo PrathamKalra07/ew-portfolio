@@ -12,6 +12,8 @@
     "@vitejs/plugin-react": "latest",
     "autoprefixer": "latest",
     "aws-amplify": "latest",
+    "lightweight-charts": "^5.3.0",
+    "lucide-react": "^1.84.0",
     "postcss": "latest",
     "react": "latest",
     "react-dom": "latest",
