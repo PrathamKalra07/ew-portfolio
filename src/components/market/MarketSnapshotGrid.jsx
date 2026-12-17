@@ -5,23 +5,70 @@ import Icon from '../ui/Icon'
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })
 const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 
-function MoversCard({ title, eyebrow, items, tone, loading }) {
+function RankingCard({ title, eyebrow, items, tone, loading, viewAll, emptyMessage }) {
   const positive = tone === 'positive'
   return (
     <article className="surface overflow-hidden p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">{eyebrow}</p><h3 className="mt-2 text-lg font-black">{title}</h3><Link to={`/market-trends?type=${positive ? 'gainers' : 'losers'}`} className={`mt-2 inline-flex items-center gap-1 text-[10px] font-black ${positive ? 'text-emerald-600' : 'text-coral'} hover:underline`}>View all <Icon name="chevron" className="h-3 w-3" /></Link></div><span className={`grid h-10 w-10 place-items-center rounded-2xl ${positive ? 'bg-emerald-500/10 text-emerald-600' : 'bg-coral/10 text-coral'}`}><Icon name={positive ? 'arrowUp' : 'arrowDown'} className="h-4 w-4" /></span></div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">{eyebrow}</p>
+          <h3 className="mt-2 text-lg font-black">{title}</h3>
+          <Link to={viewAll} className={`mt-2 inline-flex items-center gap-1 text-[10px] font-black ${positive ? 'text-emerald-600' : 'text-coral'} hover:underline`}>
+            View all <Icon name="chevron" className="h-3 w-3" />
+          </Link>
+        </div>
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${positive ? 'bg-emerald-500/10 text-emerald-600' : 'bg-coral/10 text-coral'}`}>
+          <Icon name={positive ? 'arrowUp' : 'arrowDown'} className="h-4 w-4" />
+        </span>
+      </div>
       <div className="mt-5 max-h-[13rem] space-y-2 overflow-y-auto pr-1 [scrollbar-color:rgba(79,70,229,.25)_transparent] [scrollbar-width:thin]">
-        {loading && [1, 2, 3].map((item) => <div key={item} className="h-11 animate-pulse rounded-xl bg-mist/70" />)}
-        {!loading && items.map((item, index) => (
-          <Link key={item.symbol} to={`/stocks/${encodeURIComponent(item.symbol)}?exchange=${encodeURIComponent(item.exchange || 'NSE')}`} state={{ name: item.name }} className="flex items-center justify-between rounded-xl border border-ink/[.06] px-3 py-2.5 transition hover:border-cobalt/20 hover:bg-lavender/25">
-            <div className="flex min-w-0 items-center gap-2.5"><span className="text-[9px] font-black text-ink/25">0{index + 1}</span><div className="min-w-0"><p className="truncate text-xs font-black">{item.symbol}</p><p className="mt-0.5 text-[9px] text-ink/35">{money.format(item.price)}</p></div></div>
-            <span className={`text-xs font-black ${item.changePercent > 0 ? 'text-emerald-600' : item.changePercent < 0 ? 'text-coral' : 'text-ink/45'}`}>{item.changePercent > 0 ? '▲ +' : item.changePercent < 0 ? '▼ ' : '— '}{item.changePercent.toFixed(2)}%</span>
+        {loading && !items.length && [1, 2, 3].map((item) => <div key={item} className="h-11 animate-pulse rounded-xl bg-mist/70" />)}
+        {items.map((item, index) => (
+          <Link key={item.to} to={item.to} state={item.state} className="flex items-center justify-between gap-2 rounded-xl border border-ink/[.06] px-3 py-2.5 transition hover:border-cobalt/20 hover:bg-lavender/25">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="text-[9px] font-black text-ink/25">{String(index + 1).padStart(2, '0')}</span>
+              <div className="min-w-0">
+                <p className="text-xs font-black">{item.label}</p>
+                <p className="mt-0.5 text-[10px] text-ink/60">{item.detail}</p>
+              </div>
+            </div>
+            <span className={`shrink-0 text-xs font-black tabular-nums ${positive ? 'text-emerald-600' : 'text-coral'}`}>
+              {positive ? '▲ +' : '▼ '}{item.change.toFixed(2)}%
+            </span>
           </Link>
         ))}
-        {!loading && !items.length && <p className="grid h-32 place-items-center text-center text-xs text-ink/35">Market quote data is unavailable.</p>}
+        {!loading && !items.length && <p className="grid h-32 place-items-center text-center text-xs text-ink/60">{emptyMessage}</p>}
       </div>
     </article>
   )
+}
+
+function stockRows(stocks) {
+  return stocks.map((stock) => ({
+    label: stock.symbol,
+    detail: money.format(stock.price),
+    change: stock.changePercent,
+    to: `/stocks/${encodeURIComponent(stock.symbol)}?exchange=${encodeURIComponent(stock.exchange || 'NSE')}`,
+    state: { name: stock.name },
+  }))
+}
+
+const sectorsPath = '/market-trends?view=sectors'
+
+function sectorRows(sectors, positive) {
+  return sectors
+    .filter((sector) => sector.name !== 'Unclassified' && sector.stock_count === sector.priced_count
+      && Number.isFinite(sector.average_change)
+      && (positive ? sector.average_change > 0 : sector.average_change < 0))
+    .sort((first, second) => positive
+      ? second.average_change - first.average_change
+      : first.average_change - second.average_change)
+    .map((sector) => ({
+      label: sector.name,
+      detail: `${sector.advances} up · ${sector.declines} down`,
+      change: sector.average_change,
+      to: `${sectorsPath}&sector=${encodeURIComponent(sector.name)}`,
+    }))
 }
 
 function MomentumCard({ data }) {
@@ -67,19 +114,65 @@ function BreadthCard({ data }) {
   )
 }
 
-export default function MarketSnapshotGrid({ data }) {
+export default function MarketSnapshotGrid({ data, view = 'movers', onViewChange }) {
+  const showSectors = view === 'sectors'
   const universeLabel = data.universe === 'NIFTY_500' ? 'Nifty 500' : 'eligible NSE equities'
   const updatedLabel = data.updatedAt
     ? new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(data.updatedAt))
     : null
   return (
     <section>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Market trends · {universeLabel}</p><h2 className="mt-2 text-2xl font-black tracking-[-.035em]">What is moving today</h2><p className="mt-1 text-[10px] font-semibold text-ink/35">Movers are ranked across current {universeLabel} constituents.</p></div><div className="flex items-center gap-2"><DataSourceIndicator source="lambda" /><span className="text-[10px] font-semibold text-ink/35">{updatedLabel ? `Updated ${updatedLabel}` : 'Refreshes every minute'}</span></div></div>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Market trends · {universeLabel}</p>
+          <h2 className="mt-2 text-2xl font-black tracking-[-.035em]">What is moving today</h2>
+          <p className="mt-1 text-xs font-semibold text-ink/60">
+            {showSectors
+              ? 'Sectors are ranked by average stock move from the previous close. Rankings include sectors with full quote coverage.'
+              : `Movers are ranked across current ${universeLabel} constituents.`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <DataSourceIndicator source="lambda" />
+          <span className="text-[10px] font-semibold text-ink/55">{updatedLabel ? `Updated ${updatedLabel}` : 'Refreshes every minute'}</span>
+        </div>
+      </div>
+      <div role="group" aria-label="Market trends views" className="mb-4 flex w-fit gap-1 rounded-xl bg-mist p-1">
+        {[['movers', 'Movers'], ['sectors', 'Sectors']].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={view === value}
+            onClick={() => onViewChange(value)}
+            className="rounded-lg px-4 py-2 text-sm font-semibold text-ink/70 focus-visible:outline focus-visible:outline-cobalt aria-pressed:bg-white aria-pressed:text-cobalt"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {data.error && <p className="mb-3 rounded-2xl border border-coral/10 bg-coral/5 px-4 py-3 text-xs font-semibold text-coral">{data.error}</p>}
       {data.partial && <p className="mb-3 rounded-2xl border border-amber-300/30 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-700">Some quote batches were unavailable. Rankings may be incomplete.</p>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MoversCard title="Top gainers" eyebrow="Momentum up" items={data.gainers} tone="positive" loading={data.loading} />
-        <MoversCard title="Top losers" eyebrow="Momentum down" items={data.losers} tone="negative" loading={data.loading} />
+        {[true, false].map((positive) => {
+          const type = positive ? 'gainers' : 'losers'
+          const sectors = data.sectors || []
+          const items = showSectors ? sectorRows(sectors, positive) : stockRows(data[type])
+          const loading = data.loading || (showSectors && !data.error && data.sectors === undefined)
+          return (
+            <RankingCard
+              key={type}
+              title={showSectors ? (positive ? 'Leading sectors' : 'Lagging sectors') : (positive ? 'Top gainers' : 'Top losers')}
+              eyebrow={positive ? 'Momentum up' : 'Momentum down'}
+              items={items}
+              tone={positive ? 'positive' : 'negative'}
+              loading={loading}
+              viewAll={showSectors ? sectorsPath : `/market-trends?type=${type}`}
+              emptyMessage={showSectors && sectors.length
+                ? (positive ? 'No fully covered sectors are up.' : 'No fully covered sectors are down.')
+                : 'Market quote data is unavailable.'}
+            />
+          )
+        })}
         <MomentumCard data={data} />
         <BreadthCard data={data} />
       </div>

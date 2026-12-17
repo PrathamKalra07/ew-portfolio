@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMarketTrends } from '../lib/upstoxRest'
 
-export function useMarketSnapshot() {
+export function useMarketSnapshot(includeSectors = false) {
   const [trends, setTrends] = useState({ gainers: [], losers: [], universe: 'NIFTY_500', coverage: 0, advances: 0, declines: 0, unchanged: 0, averageChange: null, updatedAt: null })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -10,11 +10,10 @@ export function useMarketSnapshot() {
     let active = true
 
     async function load() {
-      setLoading(true)
       setError('')
       try {
-        const result = await getMarketTrends({ limit: 10, minVolume: 1 })
-        if (active) setTrends(result)
+        const result = await getMarketTrends({ limit: 10, minVolume: 1, includeSectors })
+        if (active) setTrends({ ...result, sectors: includeSectors ? result.sectors : undefined })
       } catch (requestError) {
         if (active) setError(requestError.message)
       } finally {
@@ -25,12 +24,13 @@ export function useMarketSnapshot() {
     load()
     const timer = window.setInterval(load, 60_000)
     return () => { active = false; window.clearInterval(timer) }
-  }, [])
+  }, [includeSectors])
 
   return useMemo(() => {
     return {
       gainers: trends.gainers,
       losers: trends.losers,
+      sectors: trends.sectors,
       advances: trends.advances,
       declines: trends.declines,
       unchanged: trends.unchanged,

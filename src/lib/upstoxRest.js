@@ -52,12 +52,15 @@ export async function getBatchQuotes(symbols) {
   return rows.map((row, index) => normalizeQuote(row, row.symbol || requested[index])).filter(Boolean)
 }
 
-export async function getMarketTrends({ limit = 3, minVolume = 1 } = {}) {
-  const payload = await request(`/market/trends?limit=${encodeURIComponent(limit)}&min_volume=${encodeURIComponent(minVolume)}`)
+export async function getMarketTrends({ limit = 3, minVolume = 1, includeSectors = false } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), min_volume: String(minVolume) })
+  if (includeSectors) params.set('include_sectors', 'true')
+  const payload = await request(`/market/trends?${params}`)
   const normalizeRows = (rows) => (rows || []).map((row) => normalizeQuote(row, row.symbol)).filter(Boolean)
   return {
     gainers: normalizeRows(payload?.gainers),
     losers: normalizeRows(payload?.losers),
+    sectors: payload?.sectors || [],
     updatedAt: payload?.updated_at || null,
     universe: payload?.universe || 'NSE_EQ',
     coverage: Number(payload?.eligible_count) || 0,
