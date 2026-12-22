@@ -62,9 +62,12 @@ function normalizeArticles(payload) {
   const rows = Array.isArray(container) ? container : container?.articles ?? container?.items ?? container?.news ?? []
   return {
     articles: rows.map(normalizeArticle),
+    coverageStatus: container?.coverage_status ?? payload?.coverage_status ?? null,
     nextCursor: container?.next_cursor ?? container?.nextCursor ?? container?.pagination?.next_cursor ?? payload?.next_cursor ?? payload?.meta?.next_cursor ?? null,
   }
 }
+
+export const outsideNewsUniverseMessage = 'This stock is outside the core 150 and the saved watchlists, so SmartNifty hasn’t fetched its news. Add it to a watchlist to start collecting news and make it eligible for future model training once enough data is available.'
 
 function articleQuery(limit, cursor) {
   const params = new URLSearchParams({ limit: String(Math.min(Math.max(Number(limit) || 20, 1), 50)) })

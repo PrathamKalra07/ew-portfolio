@@ -140,11 +140,12 @@ export function normalizeMarketEvents(message, symbolByInstrumentKey = new Map()
 
     if (!symbol || price == null) return []
 
+    const exchange = String(instrumentKey).startsWith('BSE_EQ|') ? 'BSE' : 'NSE'
     return [{
-      id: instrumentKey || `NSE:${symbol}`,
+      id: instrumentKey || `${exchange}:${symbol}`,
       symbol,
       name: payload.name || symbol,
-      exchange: 'NSE',
+      exchange,
       price,
       previousClose: firstNumber(payload, ['previous_close', 'previousClose', 'close', 'cp']),
       volume: firstNumber(payload, ['total_volume', 'volume', 'v']),

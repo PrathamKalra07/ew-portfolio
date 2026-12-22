@@ -2,6 +2,7 @@ import { getAmplifySession } from './amplify'
 
 const baseUrl = String(import.meta.env.VITE_MARKET_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const quotesPath = import.meta.env.VITE_MARKET_QUOTES_PATH || '/market/quotes'
+const MAX_QUOTE_SYMBOLS = 100
 
 async function request(path) {
   if (!baseUrl) throw new Error('VITE_MARKET_API_URL is not configured.')
@@ -39,17 +40,41 @@ function normalizeQuote(item, symbol) {
     averagePrice: Number(value.average_price ?? value.averagePrice) || null,
     yearHigh: Number(value.year_high ?? value.yearHigh) || null,
     yearLow: Number(value.year_low ?? value.yearLow) || null,
-    updatedAt: value.updated_at || value.timestamp || new Date().toISOString(),
+    updatedAt: value.updated_at || value.timestamp || null,
     source: value.source || 'lambda',
   }
 }
 
-export async function getBatchQuotes(symbols) {
-  const requested = symbols.map((symbol) => String(symbol).toUpperCase())
+async function requestQuoteBatch(symbols) {
   const separator = quotesPath.includes('?') ? '&' : '?'
-  const payload = await request(`${quotesPath}${separator}symbols=${encodeURIComponent(requested.join(','))}`)
+  const payload = await request(`${quotesPath}${separator}symbols=${encodeURIComponent(symbols.join(','))}`)
   const rows = Array.isArray(payload) ? payload : payload?.quotes || payload?.stocks || Object.entries(payload || {}).map(([symbol, value]) => ({ symbol, ...value }))
-  return rows.map((row, index) => normalizeQuote(row, row.symbol || requested[index])).filter(Boolean)
+  return rows.map((row, index) => normalizeQuote(row, row.symbol || symbols[index])).filter(Boolean)
+}
+
+export async function getBatchQuotes(symbols) {
+  const requested = [...new Set(symbols.map((symbol) => String(symbol ?? '').trim().toUpperCase()).filter(Boolean))]
+  const batches = []
+  for (let start = 0; start < requested.length; start += MAX_QUOTE_SYMBOLS) {
+    batches.push(requested.slice(start, start + MAX_QUOTE_SYMBOLS))
+  }
+
+  const results = await Promise.allSettled(batches.map(requestQuoteBatch))
+  const quotes = []
+  const failedSymbols = []
+  let firstFailure
+  for (const [index, result] of results.entries()) {
+    if (result.status === 'fulfilled') {
+      quotes.push(...result.value)
+    } else {
+      failedSymbols.push(...batches[index])
+      firstFailure ??= result.reason
+    }
+  }
+  if (!quotes.length && failedSymbols.length) {
+    throw firstFailure ?? new Error('The tracked stock quotes could not be refreshed.')
+  }
+  return { quotes, failedSymbols }
 }
 
 export async function getMarketTrends({ limit = 3, minVolume = 1, includeSectors = false } = {}) {

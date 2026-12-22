@@ -130,7 +130,7 @@ export default function UnifiedWatchlistPanel({ watchlist, search, market }) {
           {!search.loading && search.results.map((item) => <SearchResult key={item.instrumentKey} item={item} watchlists={watchlist.watchlists} pendingAction={watchlist.pendingAction} onAdd={watchlist.addStockTo} />)}
           {!search.loading && !search.results.length && !search.error && <div className="grid min-h-52 place-items-center text-center"><div><Icon name="search" className="mx-auto h-7 w-7 text-ink/20" /><p className="mt-3 text-sm font-bold">No instruments found</p><p className="mt-1 text-xs text-ink/35">Try a trading symbol or company name.</p></div></div>}
         </div>
-      ) : <WatchlistTable items={watchlist.items} market={market} loading={watchlist.loading} selectedId={watchlist.selectedId} pendingAction={watchlist.pendingAction} onRemove={watchlist.removeStock} />}
+      ) : <WatchlistTable items={watchlist.items} market={market} loading={watchlist.loading} selectedId={watchlist.selectedId} selectedName={watchlist.selected?.name} pendingAction={watchlist.pendingAction} onRemove={watchlist.removeStock} />}
     </section>
   )
 }

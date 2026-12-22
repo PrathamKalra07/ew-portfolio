@@ -27,9 +27,8 @@ export default function ForecastGuideModal({ open, onClose }) {
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="eyebrow text-cobalt">Plain-English guide</p>
             <h2 id="forecast-guide-title" className="mt-2 text-2xl font-black tracking-[-.03em]">
-              How to read volatility forecasts
+              How to read the two forecasts
             </h2>
           </div>
           <button
@@ -44,29 +43,24 @@ export default function ForecastGuideModal({ open, onClose }) {
 
         <div className="mt-6 space-y-4 text-xs leading-6 text-ink/70">
           <div className="rounded-2xl border border-cobalt/15 bg-lavender/35 p-4">
-            <p className="font-black text-ink">1. It forecasts volatility, not a price path</p>
-            <p className="mt-1">SmartNifty forecasts the variability of daily returns over the next <strong>5 trading sessions</strong>. It does not predict whether the stock will rise, its closing price, or its highest and lowest prices. This is a risk measure, not a buy/sell signal or a calculated stop-loss level.</p>
+            <p className="font-black text-ink">Volatility measures the size of fluctuations</p>
+            <p className="mt-1">The model estimates how much daily returns will vary over the next <strong>five trading sessions</strong>. Annualized volatility expresses that estimate on a yearly scale so you can compare it with the observed 20-session figure.</p>
+            <p className="mt-2">The <strong>± swing</strong> is the annualized median multiplied by √(forecast sessions ÷ 252). It describes the approximate size of a move in either direction. Actual moves can exceed that scale.</p>
           </div>
 
           <div className="rounded-2xl border border-ink/[.08] bg-cream p-4">
-            <p className="font-black text-ink">2. Why the five-day forecast is annualised</p>
-            <p className="mt-1">The model measures volatility across the next five daily returns, then expresses that standard deviation at an annual rate to compare it with recent 20-day volatility. A forecast of <strong>27% annualised volatility</strong> is not a prediction of a 27% price move.</p>
-            <p className="mt-2 text-ink/60">Dividing by the square root of 252 gives an approximate daily standard deviation. It is not an expected absolute price move or a high/low boundary.</p>
+            <p className="font-black text-ink">The range describes uncertainty in volatility</p>
+            <p className="mt-1">The median is the model’s midpoint estimate. The 10th and 90th percentiles mark a modeled range for volatility. Live coverage measures how often the actual volatility falls inside that range.</p>
           </div>
 
           <div className="rounded-2xl border border-ink/[.08] bg-cream p-4">
-            <p className="font-black text-ink">3. What the 10th-90th percentile band means</p>
-            <p className="mt-1">The band describes uncertainty in <strong>future realised volatility</strong>. Its nominal 80% width does not mean the stock price has an 80% chance of staying between two price levels. Check the separately measured live coverage to see how often realised volatility actually lands inside it.</p>
+            <p className="font-black text-ink">Direction estimates where the final close lands</p>
+            <p className="mt-1">If the higher-close probability is <strong>45%</strong>, the model estimates a 45% chance the stock finishes above its reference close and a 55% chance it finishes flat or lower. The probabilities describe the closing outcome. Forecast accuracy measures performance across past outcomes.</p>
           </div>
 
           <div className="rounded-2xl border border-ink/[.08] bg-cream p-4">
-            <p className="font-black text-ink">4. Comparing the forecast with recent volatility</p>
-            <p className="mt-1">If recent 20-day realised volatility is <strong>44.4%</strong> and the forecast is <strong>27.0%</strong>, the model expects less variable daily returns than recently observed. The percentage change describes <strong>volatility</strong>, not the stock's expected return.</p>
-          </div>
-
-          <div className="rounded-2xl border border-ink/[.08] bg-cream p-4">
-            <p className="font-black text-ink">5. Tier 1 vs. Tier 2</p>
-            <p className="mt-1"><strong>Tier 1</strong> stocks belong to the model&apos;s trained reference set. <strong>Tier 2</strong> stocks are scored outside that set; the reference-set validation may not apply to them. Neither tier label is a probability of being right.</p>
+            <p className="font-black text-ink">The two explanations measure different outputs</p>
+            <p className="mt-1">Volatility drivers show how individual inputs moved the median from the model baseline. News impact comes from running the direction model with and without its news inputs. It measures the news inputs’ combined effect on the higher-close probability.</p>
           </div>
         </div>
 

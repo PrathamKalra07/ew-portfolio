@@ -19,6 +19,7 @@ export function MarketDataProvider({ children }) {
   const [lastLiveTickAt, setLastLiveTickAt] = useState(null)
   const [freshnessClock, setFreshnessClock] = useState(Date.now)
   const lastLiveTickRef = useRef(null)
+  const snapshotSymbolsRef = useRef(new Set())
   const provider = getMarketDataProvider()
   const [marketOpen, setMarketOpen] = useState(isIndianMarketOpen)
 
@@ -38,44 +39,72 @@ export function MarketDataProvider({ children }) {
     let fallbackTimer
     let reconnectTimer
     let fallbackActive = false
+    let snapshotInFlight = false
     let marketClosed = false
+    let fallbackReason = 'stream_stale'
     lastLiveTickRef.current = null
     setLastLiveTickAt(null)
 
     async function loadLambdaSnapshot({ silent = false } = {}) {
-      if (!silent) setStatus('connecting')
+      if (snapshotInFlight) return
+      if (!silent) setStatus((current) => current === 'fallback' ? current : 'connecting')
       if (!symbols.length) {
+        snapshotSymbolsRef.current.clear()
         setQuotes({})
         setError(null)
         if (!silent) setStatus('fallback')
         return
       }
+      snapshotInFlight = true
       try {
-        const snapshot = await getBatchQuotes(symbols)
-        if (!active) return
+        const { quotes: snapshot, failedSymbols } = await getBatchQuotes(symbols)
+        if (!active || !fallbackActive) return
+        if (!snapshot.length) throw new Error('The quote API returned no prices for the tracked stocks.')
         const restQuotes = Object.fromEntries(snapshot.map((quote) => [quote.symbol.toUpperCase(), quote]))
+        const retainedSymbols = new Set(failedSymbols.filter((symbol) => snapshotSymbolsRef.current.has(symbol)))
+        snapshotSymbolsRef.current = new Set([...Object.keys(restQuotes), ...retainedSymbols])
         setQuotes((current) => {
           const next = { ...restQuotes }
+          const now = Date.now()
           for (const [symbol, quote] of Object.entries(current)) {
-            if (quote.source === 'fargate' && quote.receivedAt && Date.now() - quote.receivedAt <= LIVE_TICK_FRESH_MS) next[symbol] = quote
+            const freshTick = quote.source === 'fargate' && quote.receivedAt && now - quote.receivedAt <= LIVE_TICK_FRESH_MS
+            if (freshTick || (retainedSymbols.has(symbol) && !restQuotes[symbol])) next[symbol] = quote
           }
           return next
         })
         setError(null)
-        if (!silent) setStatus('fallback')
+        setStatus('fallback')
+        setNotice(failedSymbols.length
+          ? { code: 'snapshot_partial', message: 'Some prices could not be refreshed. Showing the latest prices available.' }
+          : quoteSnapshotNotice(fallbackReason))
       } catch (feedError) {
-        if (active && !silent) { setError(feedError); setStatus('error') }
+        if (!active || !fallbackActive) return
+        if (symbols.some((symbol) => snapshotSymbolsRef.current.has(symbol))) {
+          setError(null)
+          setStatus('fallback')
+          setNotice({ code: 'snapshot_stale', message: 'The latest quote refresh failed. Showing previously received prices.' })
+        } else {
+          setNotice(null)
+          setError(feedError)
+          setStatus('error')
+        }
+      } finally {
+        snapshotInFlight = false
       }
     }
 
-    function startLambdaFallback(reason = 'stream_stale') {
+    function quoteSnapshotNotice(reason) {
       if (reason === 'market_closed') {
-        setNotice({ code: reason, message: 'NSE is closed today. Showing the latest available prices from Lambda / REST.' })
-      } else if (reason === 'stream_error') {
-        setNotice({ code: reason, message: 'The live Fargate price stream is unavailable. Showing Lambda / REST prices while it reconnects.' })
-      } else {
-        setNotice({ code: reason, message: 'No recent live price ticks were received. Showing Lambda / REST prices while the stream remains connected.' })
+        return { code: reason, message: 'NSE is closed. Showing the latest available prices.' }
       }
+      if (reason === 'stream_error') {
+        return { code: reason, message: 'Showing quote snapshots while the live price stream reconnects.' }
+      }
+      return { code: reason, message: 'Showing quote snapshots while waiting for live price updates.' }
+    }
+
+    function startLambdaFallback(reason = 'stream_stale') {
+      if (reason !== 'stream_stale' || !fallbackActive) fallbackReason = reason
       if (!active || fallbackActive || !hasMarketRestApi()) return
       fallbackActive = true
       loadLambdaSnapshot()
@@ -94,6 +123,7 @@ export function MarketDataProvider({ children }) {
       onTick(tick) {
         const receivedAt = Date.now()
         const symbol = tick.symbol.toUpperCase()
+        const quoteKey = tick.exchange === 'BSE' ? tick.id : symbol
         lastLiveTickRef.current = receivedAt
         setLastLiveTickAt(receivedAt)
         setFreshnessClock(receivedAt)
@@ -104,7 +134,7 @@ export function MarketDataProvider({ children }) {
         setStatus('connected')
         setQuotes((current) => ({
           ...current,
-          [symbol]: { ...current[symbol], ...tick, receivedAt, source: provider === 'mock' ? 'demo' : 'fargate' },
+          [quoteKey]: { ...current[quoteKey], ...tick, receivedAt, source: provider === 'mock' ? 'demo' : 'fargate' },
         }))
       },
       onMarketStatus(marketStatus) {
@@ -115,11 +145,18 @@ export function MarketDataProvider({ children }) {
         else if (marketStatus.status === 'NORMAL_OPEN') setNotice(null)
         else setNotice({ code: 'market_session', message: `NSE market status: ${String(marketStatus.status || 'unknown').replaceAll('_', ' ').toLowerCase()}.` })
       },
-      onStatus: setStatus,
+      onStatus(nextStatus) {
+        if (active && !fallbackActive && nextStatus !== 'error') {
+          setStatus((current) => current === 'fallback' ? current : nextStatus)
+        }
+      },
       onError(feedError) {
-        setError(feedError)
-        setStatus('error')
-        startLambdaFallback('stream_error')
+        if (!active) return
+        if (hasMarketRestApi()) startLambdaFallback('stream_error')
+        else {
+          setError(feedError)
+          setStatus('error')
+        }
         if (!reconnectTimer) reconnectTimer = window.setTimeout(() => {
           if (active) setGeneration((current) => current + 1)
         }, STREAM_RETRY_MS)
@@ -142,6 +179,7 @@ export function MarketDataProvider({ children }) {
     const saved = persistTrackedSymbols(value)
     instrumentSourcesRef.current.set('watchlist', saved.map((symbol) => ({ symbol, instrumentKey: '' })))
     setSymbols(saved)
+    snapshotSymbolsRef.current.clear()
     setQuotes({})
     setError(null)
     setGeneration((current) => current + 1)
@@ -153,6 +191,7 @@ export function MarketDataProvider({ children }) {
     instrumentSourcesRef.current.set('watchlist', saved)
     const nextSymbols = [...new Set([...instrumentSourcesRef.current.values()].flat().map((item) => String(item?.symbol || item?.trading_symbol || '').trim().toUpperCase()).filter(Boolean))]
     setSymbols(nextSymbols)
+    snapshotSymbolsRef.current.clear()
     setQuotes({})
     setError(null)
     setGeneration((current) => current + 1)
@@ -191,6 +230,10 @@ export function MarketDataProvider({ children }) {
     live, lastLiveTickAt,
     quoteList: Object.values(quotes), symbols, updateSymbols, updateInstruments, setInstrumentSource,
     getQuote(symbol) { return quotes[String(symbol).toUpperCase()] || null },
+    getWatchlistQuote(item) {
+      if (item.instrumentKey?.startsWith('BSE_EQ|')) return quotes[item.instrumentKey] || null
+      return quotes[String(item.symbol).toUpperCase()] || null
+    },
     getPrice(symbol, fallback) { return quotes[String(symbol).toUpperCase()]?.price ?? fallback },
     isLive(symbol) {
       const quote = quotes[String(symbol).toUpperCase()]

@@ -3,12 +3,14 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useMarketData } from '../../contexts/MarketDataContext'
 import { useNewsFeed } from '../../hooks/useNewsFeed'
 import { useStockPrediction } from '../../hooks/usePredictions'
+import { outsideNewsUniverseMessage } from '../../lib/newsApi'
 import { getHistoricalCandles, getMarketDetails } from '../../lib/upstoxRest'
 import DataSourceIndicator from '../DataSourceIndicator'
 import Icon from '../ui/Icon'
 import TradingChart from './TradingChart'
 import InstrumentNewsSection from '../news/InstrumentNewsSection'
 import TradeButtons from './TradeButtons'
+import ForecastDetailPanel from '../forecast/ForecastDetailPanel'
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })
 const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 2 })
@@ -90,7 +92,7 @@ export default function StockDetailPage() {
   const quote = liveQuote ? { ...details, ...liveQuote, name: details?.name || liveQuote.name } : details
   const news = useNewsFeed({ scope: 'stock', instrumentKey: details?.instrumentKey || details?.instrument_key || '', limit: 6 })
   const prediction = useStockPrediction(symbol)
-  const latestForecast = prediction.data?.latest
+  const latestForecast = prediction.data?.latest?.symbol === symbol ? prediction.data.latest : null
   const change = quote?.changePercent
   const positive = change == null || change >= 0
   const latestCandle = candles.at(-1)
@@ -137,47 +139,34 @@ export default function StockDetailPage() {
         <div className="surface overflow-hidden"><div className="border-b border-ink/[.07] px-5 py-4"><p className="eyebrow">Reference</p><h2 className="mt-2 text-lg font-black">Range & identity</h2></div><div className="divide-y divide-ink/[.06]"><Metric label="52-week high" value={quote?.yearHigh ? money.format(quote.yearHigh) : null} /><Metric label="52-week low" value={quote?.yearLow ? money.format(quote.yearLow) : null} /></div></div>
       </section>
 
-      <section className="surface ai-surface overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/[.07] px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-2">
-            <p className="eyebrow">5-day volatility forecast</p>
-            <DataSourceIndicator source="model" />
-            {latestForecast?.universeTier != null && (
-              <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${latestForecast.universeTier === 1 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                Tier {latestForecast.universeTier}
-              </span>
-            )}
-          </div>
-          {latestForecast && (
-            <Link to={`/recommendations?symbol=${encodeURIComponent(symbol)}`} className="text-[10px] font-black text-cobalt hover:underline">
-              Quantiles &amp; scored outcomes →
+      {prediction.loading ? (
+        <div className="surface p-5" aria-label="Loading forecast"><div className="h-16 animate-pulse rounded-xl bg-mist/60" /></div>
+      ) : latestForecast ? (
+        <ForecastDetailPanel
+          forecast={latestForecast}
+          action={(
+            <Link to={`/recommendations?symbol=${encodeURIComponent(symbol)}`} className="text-sm font-semibold text-cobalt hover:underline">
+              Forecast history and accuracy
             </Link>
           )}
-        </div>
-        {prediction.loading ? (
-          <div className="p-5"><div className="h-16 animate-pulse rounded-xl bg-mist/60" /></div>
-        ) : latestForecast ? (
-          <>
-            <div className="grid divide-y divide-ink/[.06] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-              <Metric label="Predicted annual vol" value={latestForecast.predictedVolPct != null ? `${latestForecast.predictedVolPct.toFixed(2)}%` : null} />
-              <Metric label="80% vol band (q10–q90)" value={latestForecast.band80 ? `${latestForecast.band80.lowPct.toFixed(1)}% – ${latestForecast.band80.highPct.toFixed(1)}%` : null} />
-              <Metric label="5d expected swing" value={latestForecast.expectedMove5dPct != null ? `±${latestForecast.expectedMove5dPct.toFixed(2)}%` : null} />
-              <Metric label="vs current 20d vol" value={latestForecast.volChangePct != null ? `${latestForecast.volChangePct > 0 ? '+' : ''}${latestForecast.volChangePct.toFixed(1)}%` : null} />
-            </div>
-            {latestForecast.universeTier === 2 && latestForecast.caveat && (
-              <p className="border-t border-amber-200 bg-amber-50/70 px-5 py-2.5 text-[11px] font-semibold text-amber-800 sm:px-6">
-                {latestForecast.caveat}
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="p-5 text-xs font-semibold text-ink/40 sm:px-6">
-            {prediction.notFound ? `${symbol} is outside the volatility forecast universe or lacks 260 trading sessions.` : prediction.error || 'Forecast unavailable.'}
+        />
+      ) : (
+        <section className="surface p-5 sm:px-6">
+          <h2 className="text-lg font-black">{symbol} forecast</h2>
+          <p className="mt-2 text-sm text-ink/65">
+            {prediction.notFound ? 'A forecast requires sufficient trading history and coverage in the forecast universe.' : prediction.error || 'Forecast unavailable.'}
           </p>
-        )}
-      </section>
+        </section>
+      )}
 
-      <InstrumentNewsSection title={`${symbol} news`} description="Recent coverage and sentiment linked to this instrument." articles={news.articles} loading={news.loading} error={news.error} emptyMessage={`No indexed articles are available for ${symbol} yet.`} />
+      <InstrumentNewsSection
+        title={`${symbol} news`}
+        description="Browse indexed coverage. The direction card lists the articles used in the forecast."
+        articles={news.articles}
+        loading={news.loading}
+        error={news.error}
+        emptyMessage={news.coverageStatus === 'outside_universe' ? outsideNewsUniverseMessage : `No indexed articles are available for ${symbol} yet.`}
+      />
     </div>
   )
 }

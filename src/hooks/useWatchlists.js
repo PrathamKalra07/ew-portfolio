@@ -1,50 +1,63 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMarketData } from '../contexts/MarketDataContext'
 import { addWatchlistItem, createWatchlist, deleteWatchlist, deleteWatchlistItem, getWatchlist, listWatchlists, normalizeWatchlistItems } from '../lib/watchlistApi'
 
 export function useWatchlists() {
-  const market = useMarketData()
+  const { updateInstruments } = useMarketData()
   const [watchlists, setWatchlists] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [pendingAction, setPendingAction] = useState('')
   const [error, setError] = useState('')
+  const activeRequest = useRef(0)
+  const selectionRef = useRef('')
 
   const selected = useMemo(() => watchlists.find((item) => String(item.id) === String(selectedId)), [watchlists, selectedId])
   const instrumentKeys = useMemo(() => new Set(items.map((item) => item.instrumentKey)), [items])
 
   const open = useCallback(async (id) => {
-    if (!id) { setSelectedId(''); setItems([]); return }
+    const nextId = id ? String(id) : ''
+    const request = ++activeRequest.current
+    if (selectionRef.current !== nextId) setItems([])
+    selectionRef.current = nextId
+    setSelectedId(nextId)
+    if (!nextId) { setLoading(false); return }
     setLoading(true)
     setError('')
     try {
-      const nextItems = normalizeWatchlistItems(await getWatchlist(id))
-      setSelectedId(String(id))
+      const nextItems = normalizeWatchlistItems(await getWatchlist(nextId))
+      if (request !== activeRequest.current) return
       setItems(nextItems)
       if (nextItems.some((item) => !item.symbol)) setError('Some items are missing trading_symbol, so live quotes cannot be matched.')
-    } catch (requestError) { setError(requestError.message) }
-    finally { setLoading(false) }
+    } catch (requestError) { if (request === activeRequest.current) setError(requestError.message) }
+    finally { if (request === activeRequest.current) setLoading(false) }
   }, [])
 
   const reload = useCallback(async (preferredId) => {
+    const request = ++activeRequest.current
     setLoading(true)
     setError('')
     try {
       const rows = await listWatchlists()
+      if (request !== activeRequest.current) return
       setWatchlists(rows)
-      const next = rows.find((item) => String(item.id) === String(preferredId)) ?? rows.find((item) => String(item.id) === String(selectedId)) ?? rows.find((item) => item.isDefault) ?? rows[0]
+      const next = rows.find((item) => String(item.id) === String(preferredId)) ?? rows.find((item) => String(item.id) === selectionRef.current) ?? rows.find((item) => item.isDefault) ?? rows[0]
       if (next) {
         const loaded = await Promise.all(rows.map(async (row) => ({ id: String(row.id), items: normalizeWatchlistItems(await getWatchlist(row.id)) })))
-        market.updateInstruments(loaded.flatMap((row) => row.items))
+        // A tab switch only supersedes the selected rows. All saved instruments
+        // still need to reach the shared market subscription after a mutation.
+        updateInstruments(loaded.flatMap((row) => row.items))
+        if (request !== activeRequest.current) return
         const selectedItems = loaded.find((row) => row.id === String(next.id))?.items ?? []
-        setSelectedId(String(next.id))
+        selectionRef.current = String(next.id)
+        setSelectedId(selectionRef.current)
         setItems(selectedItems)
         if (selectedItems.some((item) => !item.symbol)) setError('Some items are missing trading_symbol, so live quotes cannot be matched.')
-      } else { setSelectedId(''); setItems([]); market.updateInstruments([]) }
-    } catch (requestError) { setError(requestError.message) }
-    finally { setLoading(false) }
-  }, [market, open, selectedId])
+      } else { selectionRef.current = ''; setSelectedId(''); setItems([]); updateInstruments([]) }
+    } catch (requestError) { if (request === activeRequest.current) setError(requestError.message) }
+    finally { if (request === activeRequest.current) setLoading(false) }
+  }, [updateInstruments])
 
   useEffect(() => { reload() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

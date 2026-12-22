@@ -34,7 +34,7 @@ export default function ModelEvidenceStrip({ accuracy: accuracyProp, health: hea
           <DataSourceIndicator source="model" label={false} />
         </div>
         <p className="mt-2 text-xs font-semibold text-coral">
-          {error || 'No live scored outcomes are available yet — check back after a few trading sessions.'}
+          {error || 'Live accuracy appears after forecasts have five completed NSE trading sessions of data.'}
         </p>
       </section>
     )
@@ -84,14 +84,14 @@ export default function ModelEvidenceStrip({ accuracy: accuracyProp, health: hea
       tone: live.coverage80Pct != null && live.coverage80Pct >= 75 ? 'text-emerald-600' : '',
     },
     {
-      label: 'Rank accuracy',
-      value: live.correlation != null ? `${(live.correlation * 100).toFixed(0)}%` : '-',
-      detail: `model correctly ranks stocks by risk${live.baselineCorrelation != null ? ` (baseline: ${(live.baselineCorrelation * 100).toFixed(0)}%)` : ''}`,
+      label: 'Baseline error',
+      value: live.baselineMaePct != null ? `${live.baselineMaePct.toFixed(1)} pp` : '—',
+      detail: 'average error using the previous 20 sessions',
       tone: '',
     },
     {
       label: 'Average error',
-      value: live.maePct != null ? `${live.maePct.toFixed(1)}%` : '-',
+      value: live.maePct != null ? `${live.maePct.toFixed(1)} pp` : '—',
       detail: 'average miss on predicted annualised volatility',
       tone: '',
     },

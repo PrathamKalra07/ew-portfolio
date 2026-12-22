@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Clock, Inbox } from 'lucide-react'
-import { useMarketData } from '../../contexts/MarketDataContext'
 import { useModelEvidence, usePredictionsList, useStockPrediction, useTrackedPredictionSymbols } from '../../hooks/usePredictions'
+import { useNewsFeed } from '../../hooks/useNewsFeed'
 import DataSourceIndicator from '../DataSourceIndicator'
 import ForecastDetailPanel from '../forecast/ForecastDetailPanel'
+import ForecastQuoteHeader from '../forecast/ForecastQuoteHeader'
+import InstrumentNewsSection from '../news/InstrumentNewsSection'
+import { normalizePrediction } from '../../lib/predictionsApi'
 import ModelEvidenceStrip from '../forecast/ModelEvidenceStrip'
 import { CandleChart, LineChart } from './Charts'
-import TradeButtons from './TradeButtons'
-
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
 
 function toPct(value, explicitPct) {
   if (Number.isFinite(Number(explicitPct))) return Number(explicitPct)
@@ -57,7 +57,6 @@ function parseHistoryRows(history) {
 }
 
 export default function ResearchPage() {
-  const market = useMarketData()
   const [searchParams, setSearchParams] = useSearchParams()
   const [filterText, setFilterText] = useState('')
   const evidence = useModelEvidence()
@@ -65,7 +64,6 @@ export default function ResearchPage() {
   const universe = usePredictionsList({
     symbols: tracked.symbols,
     symbolsKey: tracked.symbols.join(','),
-    limit: 100,
     order: 'desc',
     enabled: !tracked.loading && tracked.symbols.length > 0,
   })
@@ -90,15 +88,18 @@ export default function ResearchPage() {
     () => universe.predictions.find((item) => item.symbol === selectedSymbol) || null,
     [universe.predictions, selectedSymbol],
   )
-  const forecast = stock.data?.latest || listMatch
-  const liveQuote = selectedSymbol ? market.getQuote(selectedSymbol) : null
-  const latestPrice = liveQuote?.price ?? forecast?.close ?? null
+  const forecast = stock.data?.latest?.symbol === selectedSymbol ? stock.data.latest : listMatch
+  const news = useNewsFeed({ scope: 'stock', instrumentKey: forecast?.instrumentKey, limit: 6 })
 
   const historyChart = useMemo(() => parseHistoryRows(stock.data?.history), [stock.data?.history])
   const liveOutcomes = useMemo(
     () => (stock.data?.outcomes || []).filter((row) => row.source === 'live'),
     [stock.data?.outcomes],
   )
+
+  const outcomeByDate = new Map(liveOutcomes.map((row) => [row.asOfDate, row]))
+  const recordedForecasts = (stock.data?.history || []).map(normalizePrediction).filter(Boolean)
+  const outcomeForecasts = recordedForecasts.length ? recordedForecasts : forecast ? [forecast] : []
 
   function handleSymbolChange(nextSymbol) {
     const clean = String(nextSymbol || '').trim().toUpperCase()
@@ -112,9 +113,9 @@ export default function ResearchPage() {
           <p className="eyebrow">Forecast detail</p>
           <DataSourceIndicator source="model" />
         </div>
-        <h1 className="mt-3 text-4xl font-black tracking-[-.05em] sm:text-5xl">What could this stock do this week?</h1>
+        <h1 className="mt-3 text-4xl font-black tracking-[-.05em] sm:text-5xl">Stock forecasts</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-ink/45">
-          Pick any stock from your portfolio or watchlist to see its 5-day swing forecast, likely price range, and how confident the model is.
+          Choose a stock to see its five-session volatility estimate and the probability it closes higher.
         </p>
       </section>
 
@@ -124,52 +125,45 @@ export default function ResearchPage() {
         </div>
       )}
 
-      <section className="surface p-5 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="eyebrow">Choose an instrument</p>
-            <h2 className="mt-2 text-lg font-black">
-              {selectedSymbol || 'Loading universe…'}
-              {forecast?.asOfDate && <span className="ml-2 text-xs font-semibold text-ink/35">· Panel {forecast.asOfDate}</span>}
-            </h2>
-            <p className="mt-1 text-xs text-ink/40">Magnitude only · {universe.predictions.length} portfolio &amp; watchlist stocks</p>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              value={filterText}
-              onChange={(event) => setFilterText(event.target.value)}
-              placeholder="Filter symbol..."
-              aria-label="Filter forecast symbols"
-              className="field w-full sm:w-40"
-            />
-            <select
-              id="forecast-symbol"
-              aria-label="Instrument"
-              value={selectedSymbol}
-              onChange={(event) => handleSymbolChange(event.target.value)}
-              disabled={universe.loading && !universe.predictions.length}
-              className="field min-w-60 font-bold sm:min-w-72"
-            >
-              {!filteredOptions.length && selectedSymbol && (
-                <option value={selectedSymbol}>{selectedSymbol}</option>
-              )}
-              {filteredOptions.map((item) => (
-                <option key={item.symbol} value={item.symbol}>
-                  {item.symbol} · {item.predictedVolPct != null ? `${item.predictedVolPct.toFixed(1)}% vol` : '—'} · T{item.universeTier}
-                </option>
-              ))}
-            </select>
-            {selectedSymbol && (
-              <Link
-                to={`/stocks/${encodeURIComponent(selectedSymbol)}?exchange=NSE`}
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-ink/10 bg-white px-4 text-[10px] font-black text-ink/70 hover:border-cobalt/25 hover:text-cobalt"
+      <section className="surface overflow-hidden">
+        <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="grid min-w-0 flex-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
+            <label className="min-w-0">
+              <span className="mb-1 block text-xs font-semibold text-ink/65">Find a symbol</span>
+              <input
+                value={filterText}
+                onChange={(event) => setFilterText(event.target.value)}
+                placeholder="e.g. ADANIGREEN"
+                className="field h-10 w-full text-sm sm:w-40"
+              />
+            </label>
+            <label className="min-w-0">
+              <span className="mb-1 block text-xs font-semibold text-ink/65">Instrument</span>
+              <select
+                id="forecast-symbol"
+                value={selectedSymbol}
+                onChange={(event) => handleSymbolChange(event.target.value)}
+                disabled={!filteredOptions.length && !selectedSymbol}
+                className="field h-10 w-full text-sm font-bold sm:min-w-52"
               >
-                Stock page →
-              </Link>
-            )}
+                {!selectedSymbol && <option value="">{universe.loading || tracked.loading ? 'Loading stocks…' : 'No tracked stocks'}</option>}
+                {selectedSymbol && !filteredOptions.some((item) => item.symbol === selectedSymbol) && (
+                  <option value={selectedSymbol}>{selectedSymbol}</option>
+                )}
+                {filteredOptions.map((item) => <option key={item.symbol} value={item.symbol}>{item.symbol}</option>)}
+              </select>
+            </label>
           </div>
+          {selectedSymbol && (
+            <Link
+              to={`/stocks/${encodeURIComponent(selectedSymbol)}?exchange=NSE`}
+              className="inline-flex h-10 items-center rounded-xl border border-ink/10 bg-white px-3 text-xs font-semibold text-ink/75 hover:border-cobalt/25 hover:text-cobalt"
+            >
+              Stock page →
+            </Link>
+          )}
         </div>
+        {selectedSymbol && <ForecastQuoteHeader key={selectedSymbol} symbol={selectedSymbol} />}
       </section>
 
       {stock.error && (
@@ -181,15 +175,26 @@ export default function ResearchPage() {
       {stock.loading && !forecast ? (
         <div className="h-96 animate-pulse rounded-[1.75rem] bg-mist/70" />
       ) : forecast ? (
-        <div className="space-y-4"><TradeButtons key={selectedSymbol} symbol={selectedSymbol} /><ForecastDetailPanel forecast={forecast} price={latestPrice} /></div>
+        <ForecastDetailPanel forecast={forecast} />
       ) : null}
+
+      {forecast?.instrumentKey && (
+        <InstrumentNewsSection
+          title={`Recent ${selectedSymbol} news`}
+          description="Browse indexed coverage. The direction card lists the articles used in the forecast."
+          articles={news.articles}
+          loading={news.loading}
+          error={news.error}
+          emptyMessage="No recent indexed articles are available for this stock."
+        />
+      )}
 
       <section>
         <div className="mb-4">
           <p className="eyebrow">Model accountability</p>
-          <h2 className="mt-2 text-2xl font-black tracking-[-.035em]">Live out-of-sample evidence</h2>
+          <h2 className="mt-2 text-2xl font-black tracking-[-.035em]">Live volatility accuracy</h2>
           <p className="mt-2 text-xs leading-5 text-ink/40">
-            Showing live-scored accuracy only (backtest rows are excluded so validation is never flattered by training dates).
+            Live accuracy is shown for the latest model with scored forecasts.
           </p>
         </div>
         <ModelEvidenceStrip
@@ -204,18 +209,17 @@ export default function ResearchPage() {
         <div className="flex flex-col gap-3 border-b border-ink/[.07] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <div className="flex items-center gap-3">
-              <h2 className="text-lg font-black">Forecast history</h2>
+              <h2 className="text-lg font-black">{historyChart.mode === 'vol' ? 'Volatility forecast history' : 'Stock history'}</h2>
               <DataSourceIndicator source="model" />
             </div>
             <p className="mt-1 text-xs text-ink/40">
               {historyChart.mode === 'candles'
                 ? `Historical OHLCV for ${selectedSymbol}`
                 : historyChart.mode === 'vol'
-                  ? `Predicted swing size over time for ${selectedSymbol} - going up means more turbulence was forecast`
+                  ? `Median annualized volatility forecasts for ${selectedSymbol}`
                   : historyChart.mode === 'close'
                     ? `Trailing close prices for ${selectedSymbol}`
                     : `Historical series for ${selectedSymbol}`}
-              {latestPrice != null ? ` · Latest ${money.format(latestPrice)}` : ''}
             </p>
           </div>
           <span className="text-[10px] font-bold text-ink/40">{stock.data?.history?.length || 0} sessions</span>
@@ -262,10 +266,10 @@ export default function ResearchPage() {
         <div className="flex items-center justify-between border-b border-ink/[.07] px-5 py-5 sm:px-6">
           <div>
             <p className="eyebrow">Model track record</p>
-            <h2 className="mt-2 text-lg font-black">Did past forecasts come true?</h2>
+            <h2 className="mt-2 text-lg font-black">How did past volatility forecasts perform?</h2>
             <p className="mt-1 text-xs leading-5 text-ink/40">
-              After each 5-day window ends, we check if the actual price swing landed inside the predicted range.<br />
-              <strong className="text-emerald-700">Inside 80%</strong> = the model's range was correct. <strong className="text-coral">Outside</strong> = it missed.
+              After five NSE trading sessions, we compare actual volatility with the forecast's 80% range.
+              Volatility measures the size of price fluctuations over the window.
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-mist px-3 py-1.5 text-[9px] font-black text-ink/45">
@@ -275,37 +279,40 @@ export default function ResearchPage() {
 
         {stock.loading ? (
           <div className="space-y-3 p-5">{[1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-mist/60" />)}</div>
-        ) : liveOutcomes.length ? (
+        ) : outcomeForecasts.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[620px] text-sm">
               <thead className="bg-cream/70 text-[10px] uppercase text-ink/40">
                 <tr>
-                  <th className="px-6 py-3.5 text-left">Date</th>
-                  <th className="px-4 py-3.5 text-right">Predicted swing</th>
-                  <th className="px-4 py-3.5 text-right">Actual swing</th>
-                  <th className="px-4 py-3.5 text-right">Miss by</th>
-                  <th className="px-6 py-3.5 text-center">Result</th>
+                  <th className="px-6 py-3.5 text-left">Forecast date</th>
+                  <th className="px-4 py-3.5 text-right">80% volatility range</th>
+                  <th className="px-4 py-3.5 text-right">Actual volatility</th>
+                  <th className="px-4 py-3.5 text-left">Window ended</th>
+                  <th className="px-6 py-3.5 text-left">Result</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/[.06] tabular-nums">
-                {liveOutcomes.map((row) => {
-                  const predMove = row.predictedVolPct != null ? (row.predictedVolPct / 100) * Math.sqrt(5 / 252) * 100 : null
-                  const realMove = row.realisedVolPct != null ? (row.realisedVolPct / 100) * Math.sqrt(5 / 252) * 100 : null
+                {outcomeForecasts.map((prediction) => {
+                  const { asOfDate, band80 } = prediction
+                  const outcome = outcomeByDate.get(asOfDate)
+                  const badge = outcome?.in80 === true
+                    ? { label: 'Inside range', tone: 'bg-emerald-50 text-emerald-700' }
+                    : outcome?.in80 === false
+                      ? { label: 'Outside range', tone: 'bg-coral/10 text-coral' }
+                      : { label: 'Awaiting result', tone: 'bg-mist text-ink/60' }
                   return (
-                    <tr key={row.asOfDate}>
-                      <td className="px-6 py-3.5 font-bold">{row.asOfDate}</td>
+                    <tr key={asOfDate}>
+                      <td className="px-6 py-3.5 font-bold">{asOfDate}</td>
+                      <td className="px-4 py-3.5 text-right">
+                        {band80 ? `${band80.lowPct.toFixed(1)}?${band80.highPct.toFixed(1)}%` : '?'}
+                      </td>
                       <td className="px-4 py-3.5 text-right font-bold">
-                        {predMove != null ? `±${predMove.toFixed(1)}%` : '-'}
-                        <p className="text-[9px] font-semibold text-ink/35">{row.predictedVolPct != null ? `(${row.predictedVolPct.toFixed(1)}% ann.)` : ''}</p>
+                        {outcome?.realisedVolPct != null ? `${outcome.realisedVolPct.toFixed(1)}%` : '?'}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-black text-cobalt">
-                        {realMove != null ? `±${realMove.toFixed(1)}%` : '-'}
-                        <p className="text-[9px] font-semibold text-cobalt/50">{row.realisedVolPct != null ? `(${row.realisedVolPct.toFixed(1)}% ann.)` : ''}</p>
-                      </td>
-                      <td className="px-4 py-3.5 text-right text-ink/70">{row.absErrorPct != null ? `${row.absErrorPct.toFixed(1)}%` : '—'}</td>
-                      <td className="px-6 py-3.5 text-center">
-                        <span className={`inline-block rounded-full px-2.5 py-1 text-[9px] font-black uppercase ${row.in80 ? 'bg-emerald-50 text-emerald-700' : 'bg-coral/10 text-coral'}`}>
-                          {row.in80 ? '✓ On target' : '✗ Missed'}
+                      <td className="px-4 py-3.5">{outcome?.targetDate || '?'}</td>
+                      <td className="px-6 py-3.5">
+                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${badge.tone}`}>
+                          {badge.label}
                         </span>
                       </td>
                     </tr>
@@ -313,12 +320,13 @@ export default function ResearchPage() {
                 })}
               </tbody>
             </table>
+            <p className="px-6 py-3 text-xs text-ink/50">Volatility figures are annualized.</p>
           </div>
         ) : (
           <div className="p-10 text-center">
             <Clock className="mx-auto h-7 w-7 text-ink/25" />
-            <p className="mt-3 text-sm font-black text-ink/40">No outcomes recorded for {selectedSymbol || 'this symbol'} yet</p>
-            <p className="mt-1 text-xs text-ink/30">Results appear here after a forecast's 5-day window has passed. This builds up over time.</p>
+            <p className="mt-3 text-sm font-black text-ink/40">No recorded forecasts for {selectedSymbol || 'this stock'} yet</p>
+            <p className="mt-1 text-xs text-ink/30">Results appear after five completed trading sessions with usable data.</p>
           </div>
         )}
       </section>

@@ -1,84 +1,93 @@
+import { Activity, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import DataSourceIndicator from '../DataSourceIndicator'
 import TradeButtons from '../dashboard/TradeButtons'
 
 const regimeStyles = {
-  High: 'bg-coral/10 text-coral',
-  Elevated: 'bg-amber-100 text-amber-700',
-  Moderate: 'bg-sky text-cobalt',
-  Calm: 'bg-emerald-50 text-emerald-700',
+  High: 'bg-rose-50 text-rose-800',
+  Elevated: 'bg-amber-50 text-amber-800',
+  Moderate: 'bg-lavender text-cobalt',
+  Calm: 'bg-emerald-50 text-emerald-800',
 }
 
-const regimePlain = {
-  High: 'Expect larger swings this week',
-  Elevated: 'Above-average movement expected',
-  Moderate: 'Normal movement expected',
-  Calm: 'Very quiet period expected',
-}
+const percent = (value) => value == null ? '—' : `${value.toFixed(1)}%`
 
 export default function ForecastCard({ forecast }) {
-  const regimeStyle = regimeStyles[forecast.regime] || 'bg-mist text-ink/60'
-  const trend = forecast.volChangePct == null
-    ? { label: 'Recent comparison unavailable', icon: '—', tone: 'text-ink/45' }
-    : forecast.volChangePct < -10
-      ? { label: 'Calming down', icon: '↓', tone: 'text-emerald-600' }
-      : forecast.volChangePct > 10
-        ? { label: 'Heating up', icon: '↑', tone: 'text-coral' }
-        : { label: 'Holding steady', icon: '→', tone: 'text-ink/60' }
+  const { symbol, regime, direction, expectedMove5dPct, predictedVolPct } = forecast
+  const hasDirection = direction?.status === 'available'
+  const preview = direction?.forecastKind === 'manual_preview'
 
   return (
-    <article className="surface overflow-hidden"><Link
-      to={`/recommendations?symbol=${encodeURIComponent(forecast.symbol)}`}
-      className="group flex flex-col bg-white p-5 transition hover:bg-slate-50"
-    >
-      {/* Top row: symbol + regime badge */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <p className="text-sm font-black tracking-[-.01em] group-hover:text-cobalt">{forecast.symbol}</p>
+    <article className="surface flex min-w-0 flex-col overflow-hidden">
+      <Link
+        to={`/recommendations?symbol=${encodeURIComponent(symbol)}`}
+        className="group flex flex-1 flex-col gap-3 bg-white p-4 transition hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-cobalt"
+      >
+        <div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="break-all text-sm font-black group-hover:text-cobalt">{symbol}</h3>
             {forecast.universeTier === 2 && (
-              <span
-                title={forecast.caveat || 'Lower-confidence: not in training set'}
-                className="cursor-help rounded bg-amber-50 px-1.5 py-0.5 text-[8px] font-black uppercase text-amber-700"
-              >
-                Lower confidence
-              </span>
-            )}
-            {forecast.sessionsBehind > 0 && (
-              <span className="rounded bg-coral/10 px-1.5 py-0.5 text-[8px] font-black text-coral">
-                {forecast.sessionsBehind}d stale
+              <span title={forecast.caveat} className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                Outside reference set
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-[10px] text-ink/35">{forecast.asOfDate || 'Latest panel'}</p>
+          <p className="mt-1 text-xs text-ink/65">
+            {forecast.asOfDate ? `Candles through ${forecast.asOfDate}` : 'Latest forecast'}
+            {forecast.sessionsBehind > 0 && ` · ${forecast.sessionsBehind} ${forecast.sessionsBehind === 1 ? 'session' : 'sessions'} behind`}
+          </p>
         </div>
-        <DataSourceIndicator source="model" label={false} />
-      </div>
 
-      {/* Main number: 5-day swing is the hero */}
-      <div className="mt-4">
-        <p className="text-[10px] font-semibold text-ink/35">Expected price swing (5 days)</p>
-        <p className="mt-0.5 text-3xl font-black tracking-[-.05em] tabular-nums">
-          {forecast.expectedMove5dPct != null ? `±${forecast.expectedMove5dPct.toFixed(1)}%` : '-'}
-        </p>
-        <p className="mt-0.5 text-[10px] font-semibold text-ink/40">Magnitude only · up or down</p>
-      </div>
+        <div className={`rounded-xl border border-ink/[.07] p-3 ${predictedVolPct != null ? 'ai-highlight' : 'bg-mist/40'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold">
+              <Activity className="h-4 w-4 text-cobalt" aria-hidden="true" /> Volatility
+            </h4>
+            {regimeStyles[regime] && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${regimeStyles[regime]}`}>{regime}</span>}
+          </div>
+          <dl className="mt-2.5 grid grid-cols-2 gap-2">
+            <div>
+              <dt className="text-xs text-ink/70">Approx. swing</dt>
+              <dd className="mt-0.5 text-lg font-black tabular-nums">
+                {expectedMove5dPct == null ? '—' : `±${percent(expectedMove5dPct)}`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink/70">Annualized median</dt>
+              <dd className="mt-0.5 text-lg font-black tabular-nums">{percent(predictedVolPct)}</dd>
+            </div>
+          </dl>
+        </div>
 
-      {/* Regime badge + plain description */}
-      <div className="mt-3 flex items-center gap-2">
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wide ${regimeStyle}`}>
-          {forecast.regime}
-        </span>
-        <span className="text-[10px] font-semibold text-ink/50">
-          {regimePlain[forecast.regime] || ''}
-        </span>
-      </div>
-
-      {/* Summary cards stay qualitative; raw volatility metrics live in details. */}
-      <div className="mt-auto flex items-center justify-between border-t border-ink/[.06] pt-4 text-[10px]">
-        <span className="font-semibold text-ink/40">Compared with recent movement</span>
-        <span className={`font-black ${trend.tone}`}>{trend.icon} {trend.label}</span>
-      </div>
-    </Link><div className="border-t border-ink/[.06] px-5 py-3"><TradeButtons symbol={forecast.symbol} /></div></article>
+        <div className={`rounded-xl border border-ink/[.07] p-3 ${hasDirection ? 'ai-highlight' : 'bg-mist/40'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold">
+              <ArrowUpRight className="h-4 w-4 text-teal-700" aria-hidden="true" /> Direction
+            </h4>
+            {hasDirection && (preview || direction.experimental) && (
+              <span className="rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+                {preview ? 'Experimental preview' : 'Experimental'}
+              </span>
+            )}
+          </div>
+          {hasDirection ? (
+            <dl className="mt-2.5 grid grid-cols-2 gap-2">
+              <div>
+                <dt className="text-xs text-ink/70">Closes higher</dt>
+                <dd className="mt-0.5 text-lg font-black text-teal-800 tabular-nums">{percent(direction.upPct)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink/70">Closes flat or lower</dt>
+                <dd className="mt-0.5 text-lg font-black tabular-nums">{percent(direction.flatOrLowerPct)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2.5 text-xs leading-5 text-ink/65">
+              {direction?.status === 'unavailable' ? 'Direction temporarily unavailable' : 'Direction forecast pending'}
+            </p>
+          )}
+        </div>
+      </Link>
+      <div className="border-t border-ink/[.07] px-4 py-3"><TradeButtons symbol={symbol} /></div>
+    </article>
   )
 }

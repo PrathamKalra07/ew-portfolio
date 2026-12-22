@@ -70,7 +70,7 @@
   }
 
   .ai-highlight {
-    background-image: linear-gradient(110deg, rgba(180, 90, 215, .15), rgba(225, 112, 175, .12) 55%, rgba(178, 118, 220, .09));
+    background-image: linear-gradient(110deg, rgba(223, 140, 190, .18), rgba(167, 122, 228, .15) 50%, rgba(116, 164, 224, .16));
     border-radius: .5rem;
   }
 

@@ -4,6 +4,7 @@ import { getNewsFeed, getStockNews, getWatchlistNews } from '../lib/newsApi'
 export function useNewsFeed({ scope, watchlistId, instrumentKey, limit = 20 }) {
   const [articles, setArticles] = useState([])
   const [cursor, setCursor] = useState(null)
+  const [coverageStatus, setCoverageStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
@@ -11,6 +12,7 @@ export function useNewsFeed({ scope, watchlistId, instrumentKey, limit = 20 }) {
 
   const fetchPage = useCallback(async (nextCursor, append = false) => {
     const requestId = ++requestSequence.current
+    if (!append) setCoverageStatus(null)
     if ((scope === 'watchlist' && !watchlistId) || (scope === 'stock' && !instrumentKey)) {
       setArticles([])
       setCursor(null)
@@ -32,6 +34,7 @@ export function useNewsFeed({ scope, watchlistId, instrumentKey, limit = 20 }) {
         return [...new Map(combined.map((item) => [item.id, item])).values()]
       })
       setCursor(result.nextCursor)
+      setCoverageStatus(result.coverageStatus)
     } catch (requestError) {
       if (requestId !== requestSequence.current) return
       setError(requestError.message)
@@ -46,5 +49,5 @@ export function useNewsFeed({ scope, watchlistId, instrumentKey, limit = 20 }) {
 
   useEffect(() => { fetchPage(null, false) }, [fetchPage])
 
-  return { articles, cursor, loading, loadingMore, error, reload: () => fetchPage(null, false), loadMore: () => fetchPage(cursor, true) }
+  return { articles, cursor, coverageStatus, loading, loadingMore, error, reload: () => fetchPage(null, false), loadMore: () => fetchPage(cursor, true) }
 }
