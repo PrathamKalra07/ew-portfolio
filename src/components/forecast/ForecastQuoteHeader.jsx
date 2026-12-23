@@ -35,7 +35,7 @@ function QuoteMetric({ label, children }) {
   )
 }
 
-export default function ForecastQuoteHeader({ symbol }) {
+export default function ForecastQuoteHeader({ symbol, onQuote }) {
   const { getQuote, isLive, marketOpen, setInstrumentSource } = useMarketData()
   const [snapshot, setSnapshot] = useState(undefined)
 
@@ -78,6 +78,15 @@ export default function ForecastQuoteHeader({ symbol }) {
   const updatedAt = useMarketQuote ? marketTime : snapshotTime
   const sessionSnapshot = updatedAt && snapshotTime && tradingDate.format(updatedAt) !== tradingDate.format(snapshotTime) ? null : snapshot
   const hasPrice = validPrice(quote?.price)
+  const quoteTimestamp = updatedAt?.getTime()
+  const quotePrice = quote?.price
+
+  useEffect(() => {
+    onQuote?.(marketOpen && validPrice(quotePrice) && quoteTimestamp
+      ? { symbol, price: quotePrice, updatedAt: new Date(quoteTimestamp) }
+      : null)
+  }, [marketOpen, onQuote, quotePrice, quoteTimestamp, symbol])
+
   const company = snapshot?.name || quote?.name
   const previousClose = quote?.previousClose ?? sessionSnapshot?.previousClose
   const open = quote?.open ?? sessionSnapshot?.open

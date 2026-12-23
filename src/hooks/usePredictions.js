@@ -116,7 +116,7 @@ export function usePredictionsList(options = {}) {
   return { ...data, loading, error, reload }
 }
 
-export function useStockPrediction(symbol) {
+export function useStockPrediction(symbol, refreshMs) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(Boolean(symbol))
   const [error, setError] = useState('')
@@ -137,22 +137,29 @@ export function useStockPrediction(symbol) {
     setError('')
     setNotFound(false)
 
-    getStockPrediction(clean)
-      .then((result) => {
-        if (active) setData(result)
-      })
-      .catch((requestError) => {
+    async function refresh(initial = false) {
+      try {
+        const result = await getStockPrediction(clean)
         if (!active) return
+        setData(result)
+        setError('')
+      } catch (requestError) {
+        if (!active || !initial) return
         setData(null)
         setNotFound(requestError.status === 404)
         setError(requestError.message)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+      } finally {
+        if (active && initial) setLoading(false)
+      }
+    }
 
-    return () => { active = false }
-  }, [symbol])
+    refresh(true)
+    const timer = refreshMs ? window.setInterval(() => refresh(), refreshMs) : null
+    return () => {
+      active = false
+      if (timer !== null) window.clearInterval(timer)
+    }
+  }, [symbol, refreshMs])
 
   return { data, loading, error, notFound }
 }

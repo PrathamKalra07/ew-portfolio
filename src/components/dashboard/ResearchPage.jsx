@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Clock, Inbox } from 'lucide-react'
 import { useModelEvidence, usePredictionsList, useStockPrediction, useTrackedPredictionSymbols } from '../../hooks/usePredictions'
 import { useNewsFeed } from '../../hooks/useNewsFeed'
+import { forecastProgress, useForecastProgress, withRecordedCloses } from '../../hooks/useForecastProgress'
 import DataSourceIndicator from '../DataSourceIndicator'
 import ForecastDetailPanel from '../forecast/ForecastDetailPanel'
 import ForecastQuoteHeader from '../forecast/ForecastQuoteHeader'
@@ -10,6 +11,28 @@ import InstrumentNewsSection from '../news/InstrumentNewsSection'
 import { normalizePrediction } from '../../lib/predictionsApi'
 import ModelEvidenceStrip from '../forecast/ModelEvidenceStrip'
 import { CandleChart, LineChart } from './Charts'
+
+const directionReturn = new Intl.NumberFormat('en-IN', {
+  style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero',
+})
+
+function ResultBadge({ match, children }) {
+  const tone = match ? 'bg-emerald-50 text-emerald-700' : 'bg-coral/10 text-coral'
+  return <span className={`inline-block rounded-full px-2.5 py-1 text-[10px] font-bold ${tone}`}>{children}</span>
+}
+
+const trackingTime = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', second: '2-digit',
+})
+
+function VolatilityGap({ value, band }) {
+  if (value == null || !band) return null
+  const below = band.lowPct - value
+  const above = value - band.highPct
+  if (below <= 0 && above <= 0) return null
+  const gap = Math.max(below, above)
+  return <div className="mt-1 text-xs text-ink/65">{gap < 0.05 ? '<0.1' : gap.toFixed(1)} pp {below > 0 ? 'below range' : 'above range'}</div>
+}
 
 function toPct(value, explicitPct) {
   if (Number.isFinite(Number(explicitPct))) return Number(explicitPct)
@@ -59,6 +82,7 @@ function parseHistoryRows(history) {
 export default function ResearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [filterText, setFilterText] = useState('')
+  const [quote, setQuote] = useState(null)
   const evidence = useModelEvidence()
   const tracked = useTrackedPredictionSymbols()
   const universe = usePredictionsList({
@@ -83,23 +107,32 @@ export default function ResearchPage() {
     return universe.predictions.filter((item) => item.symbol.includes(needle))
   }, [universe.predictions, filterText])
 
-  const stock = useStockPrediction(selectedSymbol)
+  const stock = useStockPrediction(selectedSymbol, 5 * 60_000)
+  const stockData = stock.data?.symbol === selectedSymbol ? stock.data : null
   const listMatch = useMemo(
     () => universe.predictions.find((item) => item.symbol === selectedSymbol) || null,
     [universe.predictions, selectedSymbol],
   )
-  const forecast = stock.data?.latest?.symbol === selectedSymbol ? stock.data.latest : listMatch
+  const forecast = stockData?.latest || listMatch
   const news = useNewsFeed({ scope: 'stock', instrumentKey: forecast?.instrumentKey, limit: 6 })
 
-  const historyChart = useMemo(() => parseHistoryRows(stock.data?.history), [stock.data?.history])
+  const historyChart = useMemo(() => parseHistoryRows(stockData?.history), [stockData?.history])
   const liveOutcomes = useMemo(
-    () => (stock.data?.outcomes || []).filter((row) => row.source === 'live'),
-    [stock.data?.outcomes],
+    () => (stockData?.outcomes || []).filter((row) => row.source === 'live'),
+    [stockData?.outcomes],
   )
 
   const outcomeByDate = new Map(liveOutcomes.map((row) => [row.asOfDate, row]))
-  const recordedForecasts = (stock.data?.history || []).map(normalizePrediction).filter(Boolean)
+  const recordedForecasts = (stockData?.history || []).map(normalizePrediction).filter(Boolean)
+    .map((row) => row.asOfDate === forecast?.asOfDate ? forecast : row)
   const outcomeForecasts = recordedForecasts.length ? recordedForecasts : forecast ? [forecast] : []
+  const pendingDates = outcomeForecasts.filter(({ asOfDate, direction }) => (
+    !outcomeByDate.has(asOfDate) || (direction.status === 'available' && !direction.outcomeStatus)
+    || direction.outcomeStatus === 'pending'
+  )).map(({ asOfDate }) => asOfDate).filter(Boolean).sort()
+  const progress = useForecastProgress(selectedSymbol, pendingDates[0])
+  const currentQuote = quote?.symbol === selectedSymbol ? quote : null
+  const progressData = withRecordedCloses(progress.data, outcomeForecasts)
 
   function handleSymbolChange(nextSymbol) {
     const clean = String(nextSymbol || '').trim().toUpperCase()
@@ -163,7 +196,7 @@ export default function ResearchPage() {
             </Link>
           )}
         </div>
-        {selectedSymbol && <ForecastQuoteHeader key={selectedSymbol} symbol={selectedSymbol} />}
+        {selectedSymbol && <ForecastQuoteHeader key={selectedSymbol} symbol={selectedSymbol} onQuote={setQuote} />}
       </section>
 
       {stock.error && (
@@ -222,7 +255,7 @@ export default function ResearchPage() {
                     : `Historical series for ${selectedSymbol}`}
             </p>
           </div>
-          <span className="text-[10px] font-bold text-ink/40">{stock.data?.history?.length || 0} sessions</span>
+          <span className="text-[10px] font-bold text-ink/40">{stockData?.history?.length || 0} sessions</span>
         </div>
 
         <div className="p-4 sm:p-6">
@@ -266,10 +299,9 @@ export default function ResearchPage() {
         <div className="flex items-center justify-between border-b border-ink/[.07] px-5 py-5 sm:px-6">
           <div>
             <p className="eyebrow">Model track record</p>
-            <h2 className="mt-2 text-lg font-black">How did past volatility forecasts perform?</h2>
+            <h2 className="mt-2 text-lg font-black">Forecast progress and results</h2>
             <p className="mt-1 text-xs leading-5 text-ink/40">
-              After five NSE trading sessions, we compare actual volatility with the forecast's 80% range.
-              Volatility measures the size of price fluctuations over the window.
+              Track volatility and price direction during the five-session window. Final results appear after the closing data is verified.
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-mist px-3 py-1.5 text-[9px] font-black text-ink/45">
@@ -281,46 +313,96 @@ export default function ResearchPage() {
           <div className="space-y-3 p-5">{[1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-mist/60" />)}</div>
         ) : outcomeForecasts.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-cream/70 text-[10px] uppercase text-ink/40">
                 <tr>
                   <th className="px-6 py-3.5 text-left">Forecast date</th>
                   <th className="px-4 py-3.5 text-right">80% volatility range</th>
-                  <th className="px-4 py-3.5 text-right">Actual volatility</th>
-                  <th className="px-4 py-3.5 text-left">Window ended</th>
-                  <th className="px-6 py-3.5 text-left">Result</th>
+                  <th className="px-4 py-3.5 text-left">Volatility result</th>
+                  <th className="px-4 py-3.5 text-left">Window progress</th>
+                  <th className="px-6 py-3.5 text-left">Direction forecast and result</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink/[.06] tabular-nums">
                 {outcomeForecasts.map((prediction) => {
-                  const { asOfDate, band80 } = prediction
+                  const { asOfDate, band80, direction, horizonDays } = prediction
                   const outcome = outcomeByDate.get(asOfDate)
-                  const badge = outcome?.in80 === true
-                    ? { label: 'Inside range', tone: 'bg-emerald-50 text-emerald-700' }
-                    : outcome?.in80 === false
-                      ? { label: 'Outside range', tone: 'bg-coral/10 text-coral' }
-                      : { label: 'Awaiting result', tone: 'bg-mist text-ink/60' }
+                  const preview = forecastProgress(prediction, progressData, currentQuote)
+                  const match = direction.status === 'available' && preview?.change != null
+                    ? (direction.upPct >= 50) === (preview.change > 0)
+                    : null
+                  const targetDate = outcome?.targetDate || direction.targetDate || preview?.targetDate
                   return (
                     <tr key={asOfDate}>
                       <td className="px-6 py-3.5 font-bold">{asOfDate}</td>
                       <td className="px-4 py-3.5 text-right">
-                        {band80 ? `${band80.lowPct.toFixed(1)}?${band80.highPct.toFixed(1)}%` : '?'}
+                        {band80 ? `${band80.lowPct.toFixed(1)}% to ${band80.highPct.toFixed(1)}%` : 'Unavailable'}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-bold">
-                        {outcome?.realisedVolPct != null ? `${outcome.realisedVolPct.toFixed(1)}%` : '?'}
+                      <td className="px-4 py-3.5">
+                        {outcome?.in80 != null ? (
+                          <ResultBadge match={outcome.in80}>
+                            {outcome.realisedVolPct != null && `${outcome.realisedVolPct.toFixed(1)}% | `}
+                            {outcome.in80 ? 'Inside range' : 'Outside range'}
+                          </ResultBadge>
+                        ) : preview?.inRange != null ? (
+                          <ResultBadge match={preview.inRange}>
+                            {preview.volatility.toFixed(1)}% | {preview.inRange ? 'Inside range so far' : 'Outside range so far'}
+                          </ResultBadge>
+                        ) : <span className="text-xs text-ink/65">{preview?.unavailable ? 'Price data incomplete' : preview ? 'Needs two returns' : 'Awaiting prices'}</span>}
+                        <VolatilityGap value={outcome?.realisedVolPct ?? preview?.volatility} band={band80} />
                       </td>
-                      <td className="px-4 py-3.5">{outcome?.targetDate || '?'}</td>
+                      <td className="px-4 py-3.5 text-xs">
+                        {targetDate ? <time dateTime={targetDate}>{targetDate}</time> : (
+                          preview ? `${preview.completed}/${horizonDays} sessions closed` : 'Awaiting session data'
+                        )}
+                        {!outcome && preview?.intraday && (
+                          <div className="mt-1 font-semibold text-emerald-700">
+                            Session {preview.completed + 1}/{horizonDays} in progress
+                            <div className="mt-0.5 font-normal text-ink/65">
+                              Quote at <time dateTime={preview.updatedAt.toISOString()}>{trackingTime.format(preview.updatedAt)} IST</time>
+                            </div>
+                          </div>
+                        )}
+                        {!outcome && !preview?.intraday && preview?.lastSession && (
+                          <div className="mt-1 text-ink/65">Through {preview.lastSession} close</div>
+                        )}
+                        {targetDate && !outcome && <div className="mt-1 text-ink/65">Awaiting final volatility</div>}
+                      </td>
                       <td className="px-6 py-3.5">
-                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${badge.tone}`}>
-                          {badge.label}
-                        </span>
+                        {direction.status === 'available' ? (
+                          <>
+                            <div className="mb-1 text-xs font-semibold">
+                              {direction.upPct.toFixed(1)}% chance of closing higher
+                            </div>
+                            {direction.correct != null ? (
+                              <ResultBadge match={direction.correct}>
+                                {direction.correct ? 'Correct' : 'Incorrect'} | {direction.actualUp ? 'Closed higher' : 'Closed flat or lower'}
+                              </ResultBadge>
+                            ) : direction.outcomeStatus === 'unavailable' ? (
+                              <span className="text-xs text-ink/65">Final direction data unavailable</span>
+                            ) : match != null ? (
+                              <ResultBadge match={match}>
+                                {directionReturn.format(preview.change)} | {match ? 'Matches so far' : 'Opposite so far'}
+                              </ResultBadge>
+                            ) : <span className="text-xs text-ink/65">Awaiting direction result</span>}
+                          </>
+                        ) : (
+                          <div className="text-xs text-ink/65">
+                            {preview?.change != null && <div className="mb-1 font-semibold">{directionReturn.format(preview.change)} since reference close</div>}
+                            No direction forecast available
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-            <p className="px-6 py-3 text-xs text-ink/50">Volatility figures are annualized.</p>
+            {progress.error && <p className="px-6 pt-3 text-xs text-ink/65">Market history could not be refreshed. Available forecast closes and quotes are shown.</p>}
+            <p className="px-6 py-3 text-xs text-ink/65">
+              Volatility is annualized and needs at least two daily returns. During trading, the latest quote stands in for today's close.
+              Direction compares price with the forecast's reference close and calls for a higher close at probabilities of 50% or more.
+            </p>
           </div>
         ) : (
           <div className="p-10 text-center">
