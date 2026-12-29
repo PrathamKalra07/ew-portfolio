@@ -179,7 +179,7 @@ export function normalizePrediction(row) {
   }
 }
 
-async function cachedGet(path) {
+async function cachedGet(path, { refresh = false } = {}) {
   if (!baseUrl) throw new Error('Set VITE_API_BASE_URL or VITE_PREDICTIONS_API_URL.')
   const session = await getAmplifySession()
   const token = session.tokens?.accessToken?.toString()
@@ -187,7 +187,7 @@ async function cachedGet(path) {
 
   const now = Date.now()
   const cached = responseCache.get(path)
-  if (cached && cached.expiresAt > now) {
+  if (!refresh && cached && cached.expiresAt > now) {
     return cached.value
   }
 
@@ -291,17 +291,48 @@ export async function getStockPrediction(symbol) {
   }
 }
 
-export async function getAccuracy({ modelVersion, minPredictions = MIN_LIVE_ACCURACY_SAMPLE } = {}) {
-  const payload = await cachedGet('/accuracy')
+function normalizeLiveAccuracy(row, minPredictions) {
+  const predictions = toFiniteNumber(row.predictions) ?? 0
+  return {
+    modelVersion: row.model_version || null,
+    source: row.source,
+    predictions,
+    minimumPredictions: minPredictions,
+    isUsable: predictions >= minPredictions,
+    published: toFiniteNumber(row.published),
+    stocksScored: toFiniteNumber(row.stocks_scored),
+    forecastDate: row.forecast_date || null,
+    firstForecastDate: row.first_forecast_date || null,
+    latestForecastDate: row.latest_forecast_date || null,
+    latestTargetDate: row.latest_target_date || null,
+    correlation: toFiniteNumber(row.correlation),
+    baselineCorrelation: toFiniteNumber(row.baseline_correlation),
+    mae: toFiniteNumber(row.mae),
+    maePct: toPct(row.mae),
+    baselineMaePct: toPct(row.baseline_mae),
+    pairedModelMaePct: toPct(row.paired_model_mae),
+    baselinePredictions: toFiniteNumber(row.baseline_predictions),
+    coverage80: toFiniteNumber(row.coverage_80),
+    coverage80Pct: toPct(row.coverage_80),
+    inRange: toFiniteNumber(row.in_range),
+    belowRange: toFiniteNumber(row.below_range),
+    aboveRange: toFiniteNumber(row.above_range),
+    meanRangeWidthPct: toPct(row.mean_range_width),
+    meanOutsideGapPct: toPct(row.mean_outside_gap),
+  }
+}
+
+export async function getAccuracy({ modelVersion, minPredictions = MIN_LIVE_ACCURACY_SAMPLE, refresh = false } = {}) {
+  const payload = await cachedGet('/accuracy', { refresh })
   const summaryRows = Array.isArray(payload?.summary) ? payload.summary : []
   const tierRows = Array.isArray(payload?.by_tier) ? payload.by_tier : []
+  const dateRows = Array.isArray(payload?.by_forecast_date) ? payload.by_forecast_date : []
 
   const liveSummaryRows = summaryRows.filter((row) => row?.source === 'live')
   const matchingSummaryRows = modelVersion
     ? liveSummaryRows.filter((row) => row?.model_version === modelVersion)
     : liveSummaryRows
   const primary = matchingSummaryRows[0] || liveSummaryRows[0] || null
-  const primaryPredictions = toFiniteNumber(primary?.predictions) ?? 0
 
   // by_tier currently has no model_version. Remove weak samples, and suppress
   // duplicated tiers rather than accidentally combining different models.
@@ -321,22 +352,10 @@ export async function getAccuracy({ modelVersion, minPredictions = MIN_LIVE_ACCU
   return {
     requestedModelVersion: modelVersion || null,
     availableModelVersions: [...new Set(liveSummaryRows.map((row) => row?.model_version).filter(Boolean))],
-    liveSummary: primary
-      ? {
-          modelVersion: primary.model_version || null,
-          source: primary.source,
-          predictions: primaryPredictions,
-          minimumPredictions: minPredictions,
-          isUsable: primaryPredictions >= minPredictions,
-          correlation: toFiniteNumber(primary.correlation),
-          baselineCorrelation: toFiniteNumber(primary.baseline_correlation),
-          mae: toFiniteNumber(primary.mae),
-          maePct: toPct(primary.mae),
-          baselineMaePct: toPct(primary.baseline_mae),
-          coverage80: toFiniteNumber(primary.coverage_80),
-          coverage80Pct: toPct(primary.coverage_80),
-        }
-      : null,
+    liveSummary: primary ? normalizeLiveAccuracy(primary, minPredictions) : null,
+    liveByModel: liveSummaryRows.map((row) => normalizeLiveAccuracy(row, minPredictions)),
+    liveByForecastDate: dateRows.filter((row) => row?.source === 'live' && row.forecast_date)
+      .map((row) => normalizeLiveAccuracy(row, minPredictions)),
     liveByTier: unambiguousTierRows.map((row) => ({
       universeTier: toFiniteNumber(row.universe_tier ?? row.tier),
       predictions: toFiniteNumber(row.predictions) ?? 0,

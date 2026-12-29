@@ -34,6 +34,48 @@ function VolatilityGap({ value, band }) {
   return <div className="mt-1 text-xs text-ink/65">{gap < 0.05 ? '<0.1' : gap.toFixed(1)} pp {below > 0 ? 'below range' : 'above range'}</div>
 }
 
+function VolatilityResult({ prediction, outcome, preview }) {
+  const recorded = typeof outcome?.in80 === 'boolean'
+  const value = recorded ? outcome.realisedVolPct : preview?.volatility
+  const inRange = recorded ? outcome.in80 : preview?.inRange
+  const completed = recorded || Boolean(preview?.targetDate && !preview.intraday)
+  const median = recorded ? outcome.predictedVolPct ?? prediction.medianPct : prediction.medianPct
+  const absoluteError = recorded && outcome.absErrorPct != null
+    ? outcome.absErrorPct
+    : Number.isFinite(value) && Number.isFinite(median) ? Math.abs(value - median) : null
+
+  if (typeof inRange !== 'boolean') {
+    let status = 'Awaiting prices'
+    if (Number.isFinite(value)) status = 'Forecast range unavailable'
+    else if (preview?.unavailable || completed) status = 'Price data incomplete'
+    else if (preview) status = 'Needs two returns'
+    return <span className="text-xs text-ink/65">{status}</span>
+  }
+
+  const result = completed
+    ? (inRange ? 'PASS' : 'FAIL')
+    : (inRange ? 'Inside range so far' : 'Outside range so far')
+  return (
+    <>
+      <ResultBadge match={inRange}>
+        {Number.isFinite(value) && `${value.toFixed(1)}% | `}{result}
+      </ResultBadge>
+      {completed && (
+        <div className="mt-1 text-xs text-ink/65">
+          {recorded ? 'Recorded result' : 'From five closes, pending verification'}
+        </div>
+      )}
+      {completed && absoluteError != null && (
+        <div className="mt-1 text-xs text-ink/65">
+          Absolute error <strong>{absoluteError.toFixed(1)} pp</strong>
+          {Number.isFinite(median) && ` vs. ${median.toFixed(1)}% forecast median`}
+        </div>
+      )}
+      <VolatilityGap value={value} band={prediction.band80} />
+    </>
+  )
+}
+
 function toPct(value, explicitPct) {
   if (Number.isFinite(Number(explicitPct))) return Number(explicitPct)
   if (Number.isFinite(Number(value))) return Number(value) * 100
@@ -152,6 +194,8 @@ export default function ResearchPage() {
         </p>
       </section>
 
+      <ModelEvidenceStrip accuracy={evidence.accuracy} loading={evidence.loading} error={evidence.error} reload={evidence.reload} />
+
       {universe.error && (
         <div className="rounded-xl border border-coral/15 bg-coral/5 px-4 py-3 text-xs font-semibold text-coral">
           {universe.error}
@@ -222,22 +266,6 @@ export default function ResearchPage() {
         />
       )}
 
-      <section>
-        <div className="mb-4">
-          <p className="eyebrow">Model accountability</p>
-          <h2 className="mt-2 text-2xl font-black tracking-[-.035em]">Live volatility accuracy</h2>
-          <p className="mt-2 text-xs leading-5 text-ink/40">
-            Live accuracy is shown for the latest model with scored forecasts.
-          </p>
-        </div>
-        <ModelEvidenceStrip
-          accuracy={evidence.accuracy}
-          health={evidence.health}
-          loading={evidence.loading}
-          error={evidence.error}
-        />
-      </section>
-
       <section className="surface overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-ink/[.07] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
@@ -305,7 +333,7 @@ export default function ResearchPage() {
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-mist px-3 py-1.5 text-[9px] font-black text-ink/45">
-            {liveOutcomes.length} live outcome{liveOutcomes.length === 1 ? '' : 's'}
+            {liveOutcomes.length} recorded outcome{liveOutcomes.length === 1 ? '' : 's'}
           </span>
         </div>
 
@@ -339,17 +367,7 @@ export default function ResearchPage() {
                         {band80 ? `${band80.lowPct.toFixed(1)}% to ${band80.highPct.toFixed(1)}%` : 'Unavailable'}
                       </td>
                       <td className="px-4 py-3.5">
-                        {outcome?.in80 != null ? (
-                          <ResultBadge match={outcome.in80}>
-                            {outcome.realisedVolPct != null && `${outcome.realisedVolPct.toFixed(1)}% | `}
-                            {outcome.in80 ? 'Inside range' : 'Outside range'}
-                          </ResultBadge>
-                        ) : preview?.inRange != null ? (
-                          <ResultBadge match={preview.inRange}>
-                            {preview.volatility.toFixed(1)}% | {preview.inRange ? 'Inside range so far' : 'Outside range so far'}
-                          </ResultBadge>
-                        ) : <span className="text-xs text-ink/65">{preview?.unavailable ? 'Price data incomplete' : preview ? 'Needs two returns' : 'Awaiting prices'}</span>}
-                        <VolatilityGap value={outcome?.realisedVolPct ?? preview?.volatility} band={band80} />
+                        <VolatilityResult prediction={prediction} outcome={outcome} preview={preview} />
                       </td>
                       <td className="px-4 py-3.5 text-xs">
                         {targetDate ? <time dateTime={targetDate}>{targetDate}</time> : (
@@ -366,7 +384,6 @@ export default function ResearchPage() {
                         {!outcome && !preview?.intraday && preview?.lastSession && (
                           <div className="mt-1 text-ink/65">Through {preview.lastSession} close</div>
                         )}
-                        {targetDate && !outcome && <div className="mt-1 text-ink/65">Awaiting final volatility</div>}
                       </td>
                       <td className="px-6 py-3.5">
                         {direction.status === 'available' ? (
@@ -401,6 +418,7 @@ export default function ResearchPage() {
             {progress.error && <p className="px-6 pt-3 text-xs text-ink/65">Market history could not be refreshed. Available forecast closes and quotes are shown.</p>}
             <p className="px-6 py-3 text-xs text-ink/65">
               Volatility is annualized and needs at least two daily returns. During trading, the latest quote stands in for today's close.
+              {' '}Pass means actual volatility was inside the forecast range. The accuracy count uses verified, recorded results.
               Direction compares price with the forecast's reference close and calls for a higher close at probabilities of 50% or more.
             </p>
           </div>

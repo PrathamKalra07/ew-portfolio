@@ -1,0 +1,515 @@
+html:has(.welcome-dialog[open]) {
+  overflow: hidden;
+}
+
+.welcome-dialog {
+  width: min(58rem, calc(100% - 1.25rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.25rem);
+  padding: 0;
+  overflow: hidden;
+  color: #19192a;
+  background: #fff;
+  border: 1px solid #e2e1f4;
+  border-radius: 1.5rem;
+  box-shadow: 0 1.5rem 5rem #16133445;
+}
+
+.welcome-dialog::backdrop {
+  background: #15142894;
+  backdrop-filter: blur(3px);
+}
+
+.welcome-shell {
+  display: flex;
+  max-height: calc(100dvh - 1.25rem);
+  flex-direction: column;
+}
+
+.welcome-header,
+.welcome-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .875rem 1.25rem;
+}
+
+.welcome-footer {
+  border-top: 1px solid #eae9f3;
+}
+
+.welcome-steps {
+  display: flex;
+  flex: none;
+  gap: .375rem;
+  border-bottom: 1px solid #eae9f3;
+  padding: 0 1.25rem .75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.welcome-steps button {
+  display: inline-flex;
+  flex: none;
+  min-height: 2rem;
+  align-items: center;
+  gap: .375rem;
+  padding: .25rem .55rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  color: #504f63;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.welcome-steps button:hover,
+.welcome-steps button[aria-current='step'] {
+  border-color: #d9d3ff;
+  background: #eeebff;
+  color: #4232ad;
+}
+
+.welcome-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.welcome-content {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  animation: welcome-enter 260ms ease-out both;
+}
+
+.welcome-example {
+  min-width: 0;
+  align-self: start;
+  padding: 1rem;
+  border-radius: 1.125rem;
+  background: radial-gradient(ellipse at 100% 0, #36276e, transparent 69%), #1a1637;
+  color: #fff;
+}
+
+.welcome-lesson,
+.welcome-points {
+  min-width: 0;
+}
+
+.welcome-caption {
+  color: #d6d0ec;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.welcome-market-plot {
+  position: relative;
+  height: 6.5rem;
+  overflow: hidden;
+  border-radius: .55rem;
+  background: repeating-linear-gradient(to bottom, #d7caff21 0 1px, transparent 1px 24px);
+}
+
+.welcome-chart {
+  height: 100%;
+  animation: welcome-reveal 800ms 120ms ease-out both;
+}
+
+.welcome-market-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--point-x);
+  border-left: 1px dashed #c8f9e680;
+  transition: left 180ms ease-out;
+}
+
+.welcome-market-dot {
+  position: absolute;
+  top: var(--point-y);
+  left: var(--point-x);
+  width: .6rem;
+  height: .6rem;
+  border: 2px solid #edfff5;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 4px #57f1ae35;
+  transform: translate(-50%, -50%);
+  animation: welcome-appear 500ms 420ms ease-out both;
+  transition: top 180ms ease-out, left 180ms ease-out;
+}
+
+.welcome-slider {
+  min-height: 1.25rem;
+  accent-color: #b5a7ff;
+}
+
+.welcome-range-picture {
+  position: relative;
+  height: 3.25rem;
+  margin: 0 .25rem;
+}
+
+.welcome-range-bg,
+.welcome-range-band {
+  position: absolute;
+  top: .75rem;
+  height: .75rem;
+  border-radius: .75rem;
+}
+
+.welcome-range-bg {
+  inset-inline: 0;
+  background: #ffffff1c;
+}
+
+.welcome-range-band {
+  left: var(--band-left);
+  width: calc(var(--band-right) - var(--band-left));
+  background: linear-gradient(90deg, #8564ea, #c5b3ff);
+  transform-origin: left;
+  animation: welcome-grow 450ms ease-out both;
+}
+
+.welcome-range-median {
+  position: absolute;
+  top: .5rem;
+  left: var(--median);
+  height: 1.25rem;
+  border-left: 1px dashed #fff;
+}
+
+.welcome-range-result {
+  position: absolute;
+  top: .55rem;
+  left: var(--actual);
+  width: 1.125rem;
+  height: 1.125rem;
+  transform: translateX(-50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffffff21;
+  transition: left 220ms ease-out, background 220ms ease-out;
+}
+
+.welcome-range-labels span {
+  position: absolute;
+  top: 2rem;
+  transform: translateX(-50%);
+  color: #e2dcfa;
+  font-size: .7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-swing-picture {
+  padding: .6rem;
+  border: 1px solid #f4f1ff26;
+  border-radius: .75rem;
+  background: #ffffff08;
+}
+
+.welcome-swing-dial {
+  position: relative;
+  height: 2.2rem;
+  margin: .125rem 0 .65rem;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #d7caff21 calc(10% - 1px) 10%);
+}
+
+.welcome-swing-band {
+  position: absolute;
+  top: .6rem;
+  bottom: .6rem;
+  left: calc(50% - var(--span));
+  right: calc(50% - var(--span));
+  border-radius: 1rem;
+  background: linear-gradient(90deg, #739bf8, #c5b3ff, #739bf8);
+  animation: welcome-grow 500ms ease-out both;
+  transition: left 240ms ease-out, right 240ms ease-out;
+}
+
+.welcome-swing-cap,
+.welcome-swing-center {
+  position: absolute;
+  top: .3rem;
+  bottom: .3rem;
+  width: 2px;
+  border-radius: 1px;
+  background: #eeedff;
+}
+
+.welcome-swing-cap {
+  transition: left 240ms ease-out;
+}
+
+.welcome-swing-cap--left { left: calc(50% - var(--span)); }
+.welcome-swing-cap--right { left: calc(50% + var(--span)); }
+.welcome-swing-center { left: 50%; }
+
+.welcome-trade-picture {
+  display: grid;
+  grid-template-columns: auto minmax(1.5rem, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  border: 1px solid #f4f1ff26;
+  border-radius: .75rem;
+  background: #ffffff09;
+  padding: .6rem;
+  animation: welcome-appear 450ms ease-out both;
+}
+
+.welcome-trade-station {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  color: #e2dcfa;
+  font-size: .65rem;
+  white-space: nowrap;
+}
+
+.welcome-trade-track {
+  position: relative;
+  display: grid;
+  height: 1.65rem;
+  place-items: center;
+}
+
+.welcome-trade-track::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  border-top: 1px dashed #c3b4ff80;
+  content: '';
+}
+
+.welcome-trade-arrow,
+.welcome-trade-token {
+  position: relative;
+  display: grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #393162;
+  color: #f0eaff;
+}
+
+.welcome-trade-token {
+  position: absolute;
+  --travel-start: 0%;
+  --travel-end: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  background: #a489ff;
+  color: #221949;
+  animation: welcome-transfer 560ms ease-in-out both;
+}
+
+.welcome-trade-picture[data-side='sell'] .welcome-trade-token {
+  --travel-start: 100%;
+  --travel-end: 0%;
+}
+
+.welcome-profit-picture {
+  display: grid;
+  gap: .7rem;
+  border: 1px solid #f4f1ff26;
+  border-radius: .75rem;
+  padding: .65rem;
+}
+
+.welcome-profit-picture > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .3rem .5rem;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-profit-picture dt { color: #d6d0ec; }
+.welcome-profit-picture dd { font-weight: 750; }
+
+.welcome-profit-track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: .45rem;
+  border-radius: .5rem;
+  background: #ffffff19;
+}
+
+.welcome-profit-track > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: var(--bar-width);
+  border-radius: inherit;
+  background: #bba9ff;
+  transform-origin: left;
+  animation: welcome-grow 500ms ease-out both;
+  transition: width 220ms ease-out, background 220ms ease-out;
+}
+
+.welcome-example .welcome-gain { background: #6ee7b7; }
+.welcome-example .welcome-loss { background: #fda4af; }
+
+.welcome-explore-picture {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+
+.welcome-explore-picture span {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid #cdbfff55;
+  border-radius: .6rem;
+  background: #7d5fd92c;
+  color: #eee9ff;
+  transform: rotate(-14deg);
+  animation: welcome-appear 420ms ease-out both;
+}
+
+.welcome-explore-picture span:nth-child(2) { width: 2.7rem; height: 2.7rem; transform: none; }
+.welcome-explore-picture span:last-child { transform: rotate(14deg); }
+
+.welcome-stat,
+.welcome-formula,
+.welcome-destination {
+  border: 1px solid #f4f1ff26;
+  border-radius: .65rem;
+  background: #ffffff0d;
+  padding: .55rem .65rem;
+}
+
+.welcome-stat dt {
+  color: #d6d0ec;
+  font-size: .69rem;
+  line-height: 1.25;
+}
+
+.welcome-stat dd {
+  margin-top: .3rem;
+  font-size: .875rem;
+  font-weight: 750;
+}
+
+.welcome-formula {
+  color: #e2dcfa;
+  font-size: .72rem;
+  line-height: 1.4;
+}
+
+.welcome-toggle {
+  min-height: 2.25rem;
+  border: 1px solid #dbd0ff55;
+  border-radius: .65rem;
+  padding: .35rem .6rem;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.welcome-toggle:hover,
+.welcome-toggle[aria-pressed='true'] {
+  background: #ebdfff;
+  color: #251d4e;
+}
+
+.welcome-destination {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  animation: welcome-enter 280ms var(--stagger) ease-out both;
+}
+
+.welcome-destination:hover {
+  background: #ffffff24;
+}
+
+.welcome-example :is(button, select, input, a):focus-visible {
+  outline: 2px solid #d6caff;
+  outline-offset: 2px;
+}
+
+.welcome-secondary {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: .375rem;
+  border-radius: .6rem;
+  padding: .4rem .55rem;
+  color: #4e4a64;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.welcome-secondary:hover {
+  background: #eeebff;
+}
+
+@media (min-width: 44rem) {
+  .welcome-content {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .96fr);
+    grid-template-areas: 'lesson example' 'points example';
+    grid-template-rows: auto 1fr;
+    gap: 1.15rem 1.75rem;
+    padding: 1.5rem;
+  }
+
+  .welcome-header,
+  .welcome-footer {
+    padding-inline: 1.5rem;
+  }
+
+  .welcome-steps {
+    padding-inline: 1.5rem;
+  }
+
+  .welcome-example {
+    grid-area: example;
+    padding: 1.25rem;
+  }
+
+  .welcome-lesson { grid-area: lesson; }
+  .welcome-points { grid-area: points; }
+}
+
+@keyframes welcome-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes welcome-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes welcome-grow {
+  from { transform: scaleX(.12); opacity: .3; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes welcome-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes welcome-transfer {
+  from { inset-inline-start: var(--travel-start); opacity: .5; }
+  to { inset-inline-start: var(--travel-end); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-content, .welcome-example * {
+    animation: none;
+    transition-duration: 0s;
+  }
+}

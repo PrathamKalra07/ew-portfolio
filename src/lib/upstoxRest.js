@@ -109,6 +109,10 @@ export async function getMarketDetails(symbol, exchange = 'NSE') {
   return normalizeQuote(payload, symbol)
 }
 
+export async function getStockFundamentals(symbol, exchange = 'NSE') {
+  return request(`/market/fundamentals?symbol=${encodeURIComponent(symbol)}&exchange=${encodeURIComponent(exchange)}`)
+}
+
 export async function getHistoricalCandles(symbol, { from, to, unit = 'days', interval = 1, exchange = 'NSE' } = {}) {
   const params = new URLSearchParams({ symbol, exchange, unit, interval: String(interval) })
   if (from) params.set('from', from)

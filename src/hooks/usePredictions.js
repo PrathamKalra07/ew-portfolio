@@ -58,18 +58,18 @@ export function useModelEvidence() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async ({ refresh = false } = {}) => {
     setLoading(true)
     setError('')
     try {
-      const [latest, hlth] = await Promise.all([
+      const [latest, hlth] = await Promise.allSettled([
         getPredictions({ limit: 1, order: 'desc' }),
         getPredictionHealth(),
       ])
-      const activeModelVersion = latest.predictions[0]?.modelVersion || null
-      const acc = await getAccuracy({ modelVersion: activeModelVersion })
+      const activeModelVersion = latest.value?.predictions[0]?.modelVersion || null
+      const acc = await getAccuracy({ modelVersion: activeModelVersion, refresh })
       setAccuracy(acc)
-      setHealth(hlth)
+      setHealth(hlth.value ?? null)
     } catch (requestError) {
       setError(requestError.message)
     } finally {

@@ -8,6 +8,7 @@ import { getHistoricalCandles, getMarketDetails } from '../../lib/upstoxRest'
 import DataSourceIndicator from '../DataSourceIndicator'
 import Icon from '../ui/Icon'
 import TradingChart from './TradingChart'
+import StockFundamentalsSection from './StockFundamentalsSection'
 import InstrumentNewsSection from '../news/InstrumentNewsSection'
 import TradeButtons from './TradeButtons'
 import ForecastDetailPanel from '../forecast/ForecastDetailPanel'
@@ -158,6 +159,8 @@ export default function StockDetailPage() {
           </p>
         </section>
       )}
+
+      <StockFundamentalsSection symbol={symbol} exchange={exchange} />
 
       <InstrumentNewsSection
         title={`${symbol} news`}
