@@ -71,6 +71,22 @@ function sectorRows(sectors, positive) {
     }))
 }
 
+const indicesPath = '/market-trends?view=indices'
+
+function indexRows(indices, positive) {
+  return indices
+    .filter((index) => Number.isFinite(index.change_percent) && (positive ? index.change_percent > 0 : index.change_percent < 0))
+    .sort((first, second) => positive
+      ? second.change_percent - first.change_percent
+      : first.change_percent - second.change_percent)
+    .map((index) => ({
+      label: index.name,
+      detail: `${number.format(index.level)} pts`,
+      change: index.change_percent,
+      to: `${indicesPath}&index=${encodeURIComponent(index.instrument_key)}`,
+    }))
+}
+
 function MomentumCard({ data }) {
   const change = data.averageChange
   const state = change == null
@@ -116,6 +132,7 @@ function BreadthCard({ data }) {
 
 export default function MarketSnapshotGrid({ data, view = 'movers', onViewChange }) {
   const showSectors = view === 'sectors'
+  const showIndices = view === 'indices'
   const universeLabel = data.universe === 'NIFTY_500' ? 'Nifty 500' : 'eligible NSE equities'
   const updatedLabel = data.updatedAt
     ? new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(data.updatedAt))
@@ -127,7 +144,9 @@ export default function MarketSnapshotGrid({ data, view = 'movers', onViewChange
           <p className="eyebrow">Market trends · {universeLabel}</p>
           <h2 className="mt-2 text-2xl font-black tracking-[-.035em]">What is moving today</h2>
           <p className="mt-1 text-xs font-semibold text-ink/60">
-            {showSectors
+            {showIndices
+              ? 'Official Nifty sector indices ranked by their move from the previous close.'
+              : showSectors
               ? 'Sectors are ranked by average stock move from the previous close. Rankings include sectors with full quote coverage.'
               : `Movers are ranked across current ${universeLabel} constituents.`}
           </p>
@@ -137,8 +156,8 @@ export default function MarketSnapshotGrid({ data, view = 'movers', onViewChange
           <span className="text-[10px] font-semibold text-ink/55">{updatedLabel ? `Updated ${updatedLabel}` : 'Refreshes every minute'}</span>
         </div>
       </div>
-      <div role="group" aria-label="Market trends views" className="mb-4 flex w-fit gap-1 rounded-xl bg-mist p-1">
-        {[['movers', 'Movers'], ['sectors', 'Sectors']].map(([value, label]) => (
+      <div role="group" aria-label="Market trends views" className="mb-4 flex w-fit flex-wrap gap-1 rounded-xl bg-mist p-1">
+        {[['movers', 'Movers'], ['sectors', 'Sectors'], ['indices', 'Index Returns']].map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -151,23 +170,31 @@ export default function MarketSnapshotGrid({ data, view = 'movers', onViewChange
         ))}
       </div>
       {data.error && <p className="mb-3 rounded-2xl border border-coral/10 bg-coral/5 px-4 py-3 text-xs font-semibold text-coral">{data.error}</p>}
+      {showIndices && data.indicesError && <p role="status" className="mb-3 rounded-2xl border border-coral/10 bg-coral/5 px-4 py-3 text-xs font-semibold text-coral">{data.indicesError}</p>}
       {data.partial && <p className="mb-3 rounded-2xl border border-amber-300/30 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-700">Some quote batches were unavailable. Rankings may be incomplete.</p>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {[true, false].map((positive) => {
           const type = positive ? 'gainers' : 'losers'
           const sectors = data.sectors || []
-          const items = showSectors ? sectorRows(sectors, positive) : stockRows(data[type])
-          const loading = data.loading || (showSectors && !data.error && data.sectors === undefined)
+          const indices = data.indices || []
+          const items = showIndices ? indexRows(indices, positive) : showSectors ? sectorRows(sectors, positive) : stockRows(data[type])
+          const loading = data.loading || (!data.error && (
+            (showSectors && data.sectors === undefined) || (showIndices && !data.indicesError && data.indices === undefined)
+          ))
           return (
             <RankingCard
               key={type}
-              title={showSectors ? (positive ? 'Leading sectors' : 'Lagging sectors') : (positive ? 'Top gainers' : 'Top losers')}
+              title={showIndices
+                ? (positive ? 'Leading indices' : 'Lagging indices')
+                : showSectors ? (positive ? 'Leading sectors' : 'Lagging sectors') : (positive ? 'Top gainers' : 'Top losers')}
               eyebrow={positive ? 'Momentum up' : 'Momentum down'}
               items={items}
               tone={positive ? 'positive' : 'negative'}
               loading={loading}
-              viewAll={showSectors ? sectorsPath : `/market-trends?type=${type}`}
-              emptyMessage={showSectors && sectors.length
+              viewAll={showIndices ? indicesPath : showSectors ? sectorsPath : `/market-trends?type=${type}`}
+              emptyMessage={showIndices && indices.some((index) => Number.isFinite(index.change_percent))
+                ? (positive ? 'No quoted indices are up.' : 'No quoted indices are down.')
+                : showSectors && sectors.length
                 ? (positive ? 'No fully covered sectors are up.' : 'No fully covered sectors are down.')
                 : 'Market quote data is unavailable.'}
             />
