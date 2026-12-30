@@ -46,7 +46,7 @@ export default function MarketPulseHero({ market, accuracy, health }) {
   const stocksTracked = health?.symbols ? String(health.symbols) : null
   const panelDate = health?.latestPanelDate ?? null
   const liveOutcomes = usableLive?.predictions != null ? String(usableLive.predictions) : null
-  const maePct = usableLive?.maePct != null ? `${usableLive.maePct.toFixed(1)}%` : null
+  const maePct = usableLive?.maePct != null ? `${usableLive.maePct.toFixed(1)} pp` : null
 
   // Fallback: if no live accuracy yet, show static-but-honest cards
   const cards = usableLive
@@ -61,9 +61,9 @@ export default function MarketPulseHero({ market, accuracy, health }) {
         {
           icon: 'pulse',
           iconColor: 'text-cobalt',
-          value: usableLive.correlation != null ? `${(usableLive.correlation * 100).toFixed(0)}%` : '—',
-          label: 'Rank accuracy',
-          sub: `model correctly ranks stocks by risk${usableLive.baselineCorrelation != null ? ` (baseline: ${(usableLive.baselineCorrelation * 100).toFixed(0)}%)` : ''}`,
+          value: usableLive.baselineMaePct != null ? `${usableLive.baselineMaePct.toFixed(1)} pp` : '—',
+          label: 'Baseline error',
+          sub: 'average error using the previous 20 sessions',
         },
         {
           icon: 'forecast',
@@ -99,7 +99,7 @@ export default function MarketPulseHero({ market, accuracy, health }) {
           iconColor: 'text-coral',
           value: live ? `${live.predictions}/${live.minimumPredictions || 30}` : (session.open ? 'Open' : 'Closed'),
           label: live ? 'Live evidence' : session.label,
-          sub: live ? 'collecting outcomes before showing accuracy' : 'Forecasts update at 19:30 IST',
+          sub: live ? 'collecting outcomes before showing accuracy' : 'Forecasts update before market open',
           wide: true,
         },
       ]
