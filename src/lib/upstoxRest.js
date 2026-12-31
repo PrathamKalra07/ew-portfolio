@@ -77,15 +77,18 @@ export async function getBatchQuotes(symbols) {
   return { quotes, failedSymbols }
 }
 
-export async function getMarketTrends({ limit = 3, minVolume = 1, includeSectors = false } = {}) {
+export async function getMarketTrends({ limit = 3, minVolume = 1, includeSectors = false, includeIndices = false } = {}) {
   const params = new URLSearchParams({ limit: String(limit), min_volume: String(minVolume) })
   if (includeSectors) params.set('include_sectors', 'true')
+  if (includeIndices) params.set('include_indices', 'true')
   const payload = await request(`/market/trends?${params}`)
   const normalizeRows = (rows) => (rows || []).map((row) => normalizeQuote(row, row.symbol)).filter(Boolean)
   return {
     gainers: normalizeRows(payload?.gainers),
     losers: normalizeRows(payload?.losers),
     sectors: payload?.sectors || [],
+    indices: includeIndices ? (payload?.indices || []) : undefined,
+    indicesError: payload?.indices_error || '',
     updatedAt: payload?.updated_at || null,
     universe: payload?.universe || 'NSE_EQ',
     coverage: Number(payload?.eligible_count) || 0,

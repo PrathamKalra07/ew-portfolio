@@ -14,7 +14,7 @@ export default function OverviewPage() {
   const market = useMarketData()
   const watchlist = useWatchlists()
   const search = useMarketSearch()
-  const snapshot = useMarketSnapshot(marketView === 'sectors')
+  const snapshot = useMarketSnapshot(marketView)
   const evidence = useModelEvidence()
 
   return (
