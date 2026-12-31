@@ -27,10 +27,12 @@ function directionGroup(direction) {
   return higher > 50 ? 'higher' : 'lower'
 }
 
-export function selectForecasts(predictions, { tier, regime, direction, order }) {
+export function selectForecasts(predictions, { tier, regime, direction, order, query = '' }) {
   const sort = sortOptions[order]
+  const symbolQuery = query.trim().toUpperCase()
   return predictions.filter((forecast) => (
-    (!tier || String(forecast.universeTier) === tier)
+    (!symbolQuery || forecast.symbol.includes(symbolQuery))
+    && (!tier || String(forecast.universeTier) === tier)
     && (!regime || forecast.regime === regime)
     && (!direction || directionGroup(forecast.direction) === direction)
   )).sort((a, b) => {
@@ -54,11 +56,11 @@ function ForecastSelect({ label, value, onChange, children }) {
   )
 }
 
-export default function ForecastGrid({ watchlist, health }) {
-  const [filters, setFilters] = useState({ order: 'vol-high', tier: '', regime: '', direction: '' })
+export default function ForecastGrid({ watchlist, health, allStocks = false }) {
+  const [filters, setFilters] = useState({ order: 'vol-high', tier: '', regime: '', direction: '', query: '' })
   const [page, setPage] = useState(1)
 
-  const tracked = useTrackedPredictionSymbols()
+  const tracked = useTrackedPredictionSymbols(!allStocks)
   const trackedSymbols = useMemo(() => {
     const merged = new Set(tracked.symbols)
     for (const item of watchlist?.items || []) {
@@ -71,9 +73,9 @@ export default function ForecastGrid({ watchlist, health }) {
   const symbolsKey = trackedSymbols.join(',')
 
   const { asOfDate, predictions, notFound, loading, error, reload } = usePredictionsList({
-    symbols: trackedSymbols,
+    symbols: allStocks ? undefined : trackedSymbols,
     symbolsKey,
-    enabled: !tracked.loading && trackedSymbols.length > 0,
+    enabled: allStocks || (!tracked.loading && trackedSymbols.length > 0),
   })
 
   const isLoading = tracked.loading || loading
@@ -82,7 +84,7 @@ export default function ForecastGrid({ watchlist, health }) {
   const currentPage = Math.min(page, pageCount)
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const panelDate = asOfDate || health?.latestPanelDate
-  const hasFilters = Boolean(filters.regime || filters.direction || filters.tier)
+  const hasFilters = Boolean(filters.regime || filters.direction || filters.tier || filters.query.trim())
 
   function updateFilter(field, value) {
     setFilters((current) => ({ ...current, [field]: value }))
@@ -90,7 +92,7 @@ export default function ForecastGrid({ watchlist, health }) {
   }
 
   function clearFilters() {
-    setFilters((current) => ({ ...current, tier: '', regime: '', direction: '' }))
+    setFilters((current) => ({ ...current, tier: '', regime: '', direction: '', query: '' }))
     setPage(1)
   }
 
@@ -98,10 +100,10 @@ export default function ForecastGrid({ watchlist, health }) {
     <section>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-2xl font-black tracking-[-.035em]">Five-session forecasts</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-ink/65">
+          <h2 className="text-2xl font-black tracking-[-.035em]">{allStocks ? 'Compare forecasts' : 'Five-session forecasts'}</h2>
+          {!allStocks && <p className="mt-2 max-w-2xl text-sm leading-6 text-ink/65">
             See how much your portfolio and watchlist stocks might move and the chance each closes higher after five trading sessions.
-          </p>
+          </p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -110,17 +112,24 @@ export default function ForecastGrid({ watchlist, health }) {
               Latest candles {panelDate}
             </span>
           )}
-          <Link
+          {!allStocks && <Link
             to="/recommendations"
             className="rounded-full border border-cobalt/20 bg-lavender/45 px-3 py-2 text-[10px] font-black text-cobalt transition hover:bg-lavender"
           >
             Forecast explorer →
-          </Link>
+          </Link>}
         </div>
       </div>
 
       <div className="surface mt-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1.2fr_1fr]">
+        <div className={`grid gap-3 sm:grid-cols-2 ${allStocks ? 'xl:grid-cols-5' : 'xl:grid-cols-[1.35fr_1fr_1.2fr_1fr]'}`}>
+          {allStocks && (
+            <label className="min-w-0">
+              <span className="mb-1.5 block text-xs font-semibold text-ink/70">Find a stock symbol</span>
+              <input type="search" className="field h-10 w-full rounded-xl text-xs" value={filters.query}
+                placeholder="e.g. SBIN" onChange={(event) => updateFilter('query', event.target.value)} />
+            </label>
+          )}
           <ForecastSelect label="Sort by" value={filters.order} onChange={(value) => updateFilter('order', value)}>
             {Object.entries(sortOptions).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
           </ForecastSelect>
@@ -174,7 +183,7 @@ export default function ForecastGrid({ watchlist, health }) {
         <div className={`mt-5 ${cardGrid}`}>
           {[1, 2, 3, 4].map((item) => <div key={item} className="h-64 animate-pulse rounded-2xl bg-mist/70" />)}
         </div>
-      ) : !trackedSymbols.length ? (
+      ) : !allStocks && !trackedSymbols.length ? (
         <div className="mt-5 surface p-8 text-center">
           <p className="text-sm font-bold">No portfolio or watchlist instruments yet</p>
           <p className="mt-1 text-xs text-ink/65">Add stocks to a watchlist or connect your Upstox portfolio to see forecasts here.</p>
@@ -187,7 +196,7 @@ export default function ForecastGrid({ watchlist, health }) {
         <>
           <div className={`ai-surface mt-5 rounded-[1.75rem] p-4 sm:p-5 ${cardGrid}`}>
             {visible.map((forecast) => (
-              <ForecastCard key={forecast.symbol} forecast={forecast} />
+              <ForecastCard key={forecast.symbol} forecast={forecast} showTrade={!allStocks} />
             ))}
           </div>
 

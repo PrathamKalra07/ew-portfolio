@@ -1,5 +1,6 @@
 import { Activity, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { stockForecastPath } from '../../lib/stockRoutes'
 import TradeButtons from '../dashboard/TradeButtons'
 
 const regimeStyles = {
@@ -11,7 +12,7 @@ const regimeStyles = {
 
 const percent = (value) => value == null ? '—' : `${value.toFixed(1)}%`
 
-export default function ForecastCard({ forecast }) {
+export default function ForecastCard({ forecast, showTrade = true }) {
   const { symbol, regime, direction, expectedMove5dPct, predictedVolPct } = forecast
   const hasDirection = direction?.status === 'available'
   const preview = direction?.forecastKind === 'manual_preview'
@@ -19,7 +20,7 @@ export default function ForecastCard({ forecast }) {
   return (
     <article className="surface flex min-w-0 flex-col overflow-hidden">
       <Link
-        to={`/recommendations?symbol=${encodeURIComponent(symbol)}`}
+        to={stockForecastPath(symbol)}
         className="group flex flex-1 flex-col gap-3 bg-white p-4 transition hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-cobalt"
       >
         <div>
@@ -87,7 +88,7 @@ export default function ForecastCard({ forecast }) {
           )}
         </div>
       </Link>
-      <div className="border-t border-ink/[.07] px-4 py-3"><TradeButtons symbol={symbol} /></div>
+      {showTrade && <div className="border-t border-ink/[.07] px-4 py-3"><TradeButtons symbol={symbol} /></div>}
     </article>
   )
 }

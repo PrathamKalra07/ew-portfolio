@@ -7,11 +7,12 @@ function cleanSymbol(value) {
   return String(value || '').trim().toUpperCase().replace(/-EQ$/, '')
 }
 
-export function useTrackedPredictionSymbols() {
+export function useTrackedPredictionSymbols(enabled = true) {
   const [symbols, setSymbols] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
 
   useEffect(() => {
+    if (!enabled) return undefined
     let active = true
 
     async function load() {
@@ -47,7 +48,7 @@ export function useTrackedPredictionSymbols() {
 
     load()
     return () => { active = false }
-  }, [])
+  }, [enabled])
 
   return { symbols, loading }
 }

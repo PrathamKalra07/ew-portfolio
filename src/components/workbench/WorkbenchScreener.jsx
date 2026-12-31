@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Bookmark, ChevronLeft, ChevronRight, ListPlus, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { stockForecastPath } from '../../lib/stockRoutes'
 import { addWatchlistItem, createWatchlist, getWatchlist, normalizeWatchlistItems } from '../../lib/watchlistApi'
 import { finite } from '../../lib/workbenchMetrics'
 import { changePct, moveTone, pct, sessionDate, snapshotTime, WorkbenchNotice } from './WorkbenchShared'
@@ -265,7 +266,7 @@ export default function WorkbenchScreener({ account, forecasts, quotes, market, 
                     <td><input type="checkbox" className="h-4 w-4 accent-cobalt" aria-label={`Select ${row.symbol}`} disabled={!row.instrumentKey || busy}
                       checked={selection.has(row.instrumentKey)} onChange={() => toggle(row.instrumentKey)} /></td>
                     <th scope="row">
-                      <Link className="font-bold text-cobalt hover:underline" to={`/recommendations?symbol=${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
+                      <Link className="font-bold text-cobalt hover:underline" to={stockForecastPath(row.symbol)}>{row.symbol}</Link>
                       {row.asOfDate !== forecasts.asOfDate && <span className="block text-xs font-normal text-ink/65">{sessionDate(row.asOfDate)} close</span>}
                     </th>
                     <td>{row.sector}</td>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Dashboard from './components/Dashboard'
 import { GuestRoute, ProtectedRoute } from './components/RouteGuards'
 
@@ -21,6 +21,11 @@ function LazyPage({ children }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>
 }
 
+function LegacyResearchRoute() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/recommendations', search }} replace />
+}
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -32,7 +37,7 @@ export default function AppRoutes() {
           <Route path="/news" element={<LazyPage><NewsPage /></LazyPage>} />
           <Route path="/recommendations" element={<LazyPage><ResearchPage /></LazyPage>} />
           <Route path="/workbench" element={<LazyPage><WorkbenchPage /></LazyPage>} />
-          <Route path="/research" element={<Navigate to="/recommendations" replace />} />
+          <Route path="/research" element={<LegacyResearchRoute />} />
           <Route path="/settings" element={<LazyPage><SettingsPage /></LazyPage>} />
           <Route path="/stocks/:symbol" element={<LazyPage><StockDetailPage /></LazyPage>} />
           <Route path="/market-trends" element={<LazyPage><MarketTrendsPage /></LazyPage>} />
