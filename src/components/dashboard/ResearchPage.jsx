@@ -1,14 +1,8 @@
-import { lazy, Suspense } from 'react'
-import { ArrowLeft } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { useMarketData } from '../../contexts/MarketDataContext'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useModelEvidence } from '../../hooks/usePredictions'
-import { useStockQuote } from '../../hooks/useStockQuote'
+import { stockForecastPath } from '../../lib/stockRoutes'
 import ForecastGrid from '../forecast/ForecastGrid'
 import ModelEvidenceStrip from '../forecast/ModelEvidenceStrip'
-import StockQuoteHeader from './StockQuoteHeader'
-
-const StockForecastSection = lazy(() => import('../forecast/StockForecastSection'))
 
 function ForecastOverview() {
   const evidence = useModelEvidence()
@@ -26,25 +20,9 @@ function ForecastOverview() {
   )
 }
 
-function StockForecastPage({ symbol }) {
-  const market = useMarketData()
-  const { quote, updatedAt, currentQuote, live, loading } = useStockQuote(symbol, 'NSE', market)
-
-  return (
-    <div className="min-w-0 space-y-6">
-      <Link to="/recommendations" className="inline-flex items-center gap-2 text-xs font-bold text-ink/65 hover:text-cobalt">
-        <ArrowLeft size={16} aria-hidden="true" />All forecasts
-      </Link>
-      <StockQuoteHeader symbol={symbol} exchange="NSE" quote={quote} updatedAt={updatedAt} live={live} loading={loading} />
-      <Suspense fallback={<div role="status" className="surface p-5 text-sm text-ink/65">Loading forecast…</div>}>
-        <StockForecastSection symbol={symbol} currentQuote={currentQuote} />
-      </Suspense>
-    </div>
-  )
-}
-
 export default function ResearchPage() {
   const [params] = useSearchParams()
+  const { hash } = useLocation()
   const symbol = params.get('symbol')?.trim().toUpperCase()
-  return symbol ? <StockForecastPage key={symbol} symbol={symbol} /> : <ForecastOverview />
+  return symbol ? <Navigate replace to={`${stockForecastPath(symbol)}${hash}`} /> : <ForecastOverview />
 }

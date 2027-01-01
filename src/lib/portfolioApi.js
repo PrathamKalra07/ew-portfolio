@@ -1,4 +1,5 @@
 import { getAmplifySession } from './amplify'
+import { queuedJsonFetch } from './httpClient'
 
 const baseUrl = String(import.meta.env.VITE_PORTFOLIO_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -6,10 +7,17 @@ async function request(path, options = {}) {
   if (!baseUrl) throw new Error('VITE_PORTFOLIO_API_URL is not configured.')
   const session = await getAmplifySession()
   const token = session.tokens?.accessToken?.toString()
-  const response = await fetch(`${baseUrl}${path}`, { ...options, headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) } })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) {
-    const error = new Error(payload?.message || `Portfolio request failed (${response.status}).`)
+  const { ok, status, payload } = await queuedJsonFetch(`${baseUrl}${path}`, {
+    ...options,
+    headers: {
+      Accept: 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
+  }, { cacheTtlMs: 8000, invalidatePrefix: '/portfolio' })
+  if (!ok) {
+    const error = new Error(payload?.message || `Portfolio request failed (${status}).`)
     error.code = payload?.code
     error.details = payload?.details || payload?.error
     let upstream

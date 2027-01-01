@@ -1,3 +1,3 @@
 export function stockForecastPath(symbol) {
-  return `/recommendations?symbol=${encodeURIComponent(symbol)}`
+  return `/stocks/${encodeURIComponent(symbol)}?view=forecast`
 }

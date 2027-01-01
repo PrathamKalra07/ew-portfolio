@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Activity, ArrowLeft, ChartNoAxesCombined } from 'lucide-react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useMarketData } from '../../contexts/MarketDataContext'
 import { useNewsFeed } from '../../hooks/useNewsFeed'
 import { useStockQuote } from '../../hooks/useStockQuote'
 import { outsideNewsUniverseMessage } from '../../lib/newsApi'
-import { stockForecastPath } from '../../lib/stockRoutes'
 import { getHistoricalCandles } from '../../lib/upstoxRest'
 import InstrumentNewsSection from '../news/InstrumentNewsSection'
 import StockFundamentalsSection from './StockFundamentalsSection'
@@ -13,8 +12,14 @@ import StockQuoteHeader from './StockQuoteHeader'
 import TradeButtons from './TradeButtons'
 import TradingChart from './TradingChart'
 
+const StockForecastSection = lazy(() => import('../forecast/StockForecastSection'))
+
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })
 const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 2 })
+const views = [
+  { id: 'details', label: 'Details', icon: ChartNoAxesCombined },
+  { id: 'forecast', label: 'Forecast', icon: Activity },
+]
 const timeframes = {
   '1D': { days: 5, unit: 'minutes', interval: 30, latestSessionOnly: true },
   '1M': { days: 31, unit: 'days', interval: 1 },
@@ -35,12 +40,17 @@ function Metric({ label, value, tone = '' }) {
   return <div className="p-4 sm:p-5"><p className="eyebrow">{label}</p><p className={`mt-2 text-sm font-black tabular-nums ${tone}`}>{value ?? '—'}</p></div>
 }
 
-function DetailsSection({ symbol, exchange, quote, live }) {
-  const [timeframe, setTimeframe] = useState('3M')
+function DetailsSection({ symbol, exchange, quote, live, timeframe, setTimeframe }) {
   const [candles, setCandles] = useState([])
   const [chartLoading, setChartLoading] = useState(true)
   const [error, setError] = useState('')
   const news = useNewsFeed({ scope: 'stock', instrumentKey: quote?.instrumentKey, limit: 6 })
+  const sectorNews = useNewsFeed({
+    scope: 'stock',
+    instrumentKey: news.sector ? quote?.instrumentKey : undefined,
+    limit: 6,
+    view: 'sector',
+  })
   useEffect(() => {
     let active = true
     const cfg = timeframes[timeframe] || timeframes['3M']
@@ -86,7 +96,7 @@ function DetailsSection({ symbol, exchange, quote, live }) {
         <div className="surface overflow-hidden"><div className="border-b border-ink/[.07] px-5 py-4"><p className="eyebrow">Reference</p><h2 className="mt-2 text-lg font-black">Range & identity</h2></div><div className="divide-y divide-ink/[.06]"><Metric label="52-week high" value={quote?.yearHigh ? money.format(quote.yearHigh) : null} /><Metric label="52-week low" value={quote?.yearLow ? money.format(quote.yearLow) : null} /></div></div>
       </section>
 
-      <StockFundamentalsSection symbol={symbol} exchange={exchange} />
+      <StockFundamentalsSection symbol={symbol} exchange={exchange} instrumentKey={quote?.instrumentKey} />
 
       <InstrumentNewsSection
         title={`${symbol} news`}
@@ -94,25 +104,63 @@ function DetailsSection({ symbol, exchange, quote, live }) {
         articles={news.articles}
         loading={news.loading}
         error={news.error}
+        collectionStatus={news.collectionStatus}
         emptyMessage={news.coverageStatus === 'outside_universe' ? outsideNewsUniverseMessage : `No indexed articles are available for ${symbol} yet.`}
       />
+      {news.sector && (
+        <InstrumentNewsSection
+          title={`${news.sector.label} sector news`}
+          description={`Industry coverage relevant to ${symbol}.`}
+          articles={sectorNews.articles}
+          loading={sectorNews.loading}
+          error={sectorNews.error}
+          emptyMessage={`No indexed articles about the ${news.sector.label} sector yet.`}
+          showAll={false}
+        />
+      )}
     </>
   )
 }
 
-function StockPage({ symbol, exchange, name }) {
+function StockPage({ symbol, exchange, searchParams, locationState }) {
   const market = useMarketData()
-  const { quote, updatedAt, live, loading, error } = useStockQuote(symbol, exchange, market)
+  const { quote, currentQuote, updatedAt, live, loading, error } = useStockQuote(symbol, exchange, market)
+  const [timeframe, setTimeframe] = useState('3M')
+  const forecastSelected = searchParams.get('view') === 'forecast'
 
   return (
     <div className="min-w-0 space-y-6">
       <Link to="/overview" className="inline-flex items-center gap-2 text-xs font-bold text-ink/65 hover:text-cobalt">
         <ArrowLeft size={16} aria-hidden="true" />Market overview
       </Link>
-      <StockQuoteHeader symbol={symbol} exchange={exchange} name={name} quote={quote} updatedAt={updatedAt} live={live} loading={loading}
-        action={<TradeButtons symbol={symbol} exchange={exchange} />} />
+      <StockQuoteHeader symbol={symbol} exchange={exchange} name={locationState?.name} quote={quote} updatedAt={updatedAt} live={live} loading={loading}
+        action={<TradeButtons symbol={symbol} exchange={exchange} />}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 px-4 py-3 sm:px-7">
+          <nav className="inline-flex max-w-full gap-1 rounded-full bg-mist p-1" aria-label="Stock views">
+            {views.map(({ id, label, icon: Icon }) => {
+              const isForecast = id === 'forecast'
+              const active = isForecast === forecastSelected
+              const params = new URLSearchParams(searchParams)
+              if (isForecast) params.set('view', 'forecast')
+              else params.delete('view')
+              return (
+                <Link key={id} to={{ search: params.toString() }} state={locationState} preventScrollReset
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold sm:min-h-10 sm:px-5 sm:text-sm ${active ? 'bg-cobalt text-white shadow-sm' : 'text-ink/65 hover:bg-white hover:text-cobalt'}`}>
+                  <Icon size={16} aria-hidden="true" />{label}
+                </Link>
+              )
+            })}
+          </nav>
+          {forecastSelected && <Link to="/recommendations" className="text-xs font-bold text-cobalt hover:underline">All-stock scorecard</Link>}
+        </div>
+      </StockQuoteHeader>
       {error && !quote && <p role="status" className="rounded-xl border border-coral/15 bg-coral/5 px-4 py-3 text-xs font-semibold text-coral">{error}</p>}
-      <DetailsSection symbol={symbol} exchange={exchange} quote={quote} live={live} />
+      {forecastSelected ? (
+        <Suspense fallback={<div role="status" className="surface p-5 text-sm text-ink/65">Loading forecast…</div>}>
+          <StockForecastSection symbol={symbol} exchange={exchange} instrumentKey={quote?.instrumentKey} quoteLoading={loading} currentQuote={currentQuote} />
+        </Suspense>
+      ) : <DetailsSection symbol={symbol} exchange={exchange} quote={quote} live={live} timeframe={timeframe} setTimeframe={setTimeframe} />}
     </div>
   )
 }
@@ -123,8 +171,5 @@ export default function StockDetailPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const exchange = searchParams.get('exchange')?.toUpperCase() === 'BSE' ? 'BSE' : 'NSE'
-  if (exchange === 'NSE' && searchParams.get('view') === 'forecast') {
-    return <Navigate replace to={`${stockForecastPath(symbol)}${location.hash}`} />
-  }
-  return <StockPage key={`${exchange}:${symbol}`} symbol={symbol} exchange={exchange} name={location.state?.name} />
+  return <StockPage key={`${exchange}:${symbol}`} symbol={symbol} exchange={exchange} searchParams={searchParams} locationState={location.state} />
 }

@@ -1,4 +1,5 @@
 import { getAmplifySession } from './amplify'
+import { queuedJsonFetch } from './httpClient'
 
 const baseUrl = String(import.meta.env.VITE_MARKET_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const quotesPath = import.meta.env.VITE_MARKET_QUOTES_PATH || '/market/quotes'
@@ -8,12 +9,14 @@ async function request(path) {
   if (!baseUrl) throw new Error('VITE_MARKET_API_URL is not configured.')
   const session = await getAmplifySession()
   const token = session.tokens?.accessToken?.toString()
-  const response = await fetch(`${baseUrl}${path}`, { headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) {
+  const ttl = path.startsWith('/market/quotes') ? 4000 : 15000
+  const { ok, status, payload } = await queuedJsonFetch(`${baseUrl}${path}`, {
+    headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  }, { cacheTtlMs: ttl })
+  if (!ok) {
     const detail = payload?.details?.message || payload?.details?.code || (typeof payload?.details === 'string' ? payload.details : '')
     const requestId = payload?.request_id ? ` [Request ${payload.request_id}]` : ''
-    throw new Error(`${payload?.error || payload?.message || `Market API request failed (${response.status}).`}${detail ? `: ${detail}` : ''}${requestId}`)
+    throw new Error(`${payload?.error || payload?.message || `Market API request failed (${status}).`}${detail ? `: ${detail}` : ''}${requestId}`)
   }
   return payload?.data ?? payload
 }
@@ -114,6 +117,12 @@ export async function getMarketDetails(symbol, exchange = 'NSE') {
 
 export async function getStockFundamentals(symbol, exchange = 'NSE') {
   return request(`/market/fundamentals?symbol=${encodeURIComponent(symbol)}&exchange=${encodeURIComponent(exchange)}`)
+}
+
+export function getStockCompanyStats(symbol, exchange, isin) {
+  const params = new URLSearchParams({ symbol, exchange })
+  if (isin) params.set('isin', isin)
+  return request(`/market/company-stats?${params}`)
 }
 
 export async function getHistoricalCandles(symbol, { from, to, unit = 'days', interval = 1, exchange = 'NSE' } = {}) {

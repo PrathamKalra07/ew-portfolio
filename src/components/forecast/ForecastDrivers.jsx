@@ -1,8 +1,8 @@
 import { ChevronDown } from 'lucide-react'
 
 function signedImpact(value) {
-  if (Math.abs(value) < 0.05) return '0.0 pp'
-  return `${value > 0 ? '+' : '−'}${Math.abs(value).toFixed(1)} pp`
+  if (Math.abs(value) < 0.05) return '0.0%'
+  return `${value > 0 ? '+' : '−'}${Math.abs(value).toFixed(1)}%`
 }
 
 function impactTone(value) {
@@ -20,7 +20,7 @@ export default function ForecastDrivers({ attribution }) {
           <p className="mt-2 max-w-3xl text-xs leading-5 text-ink/60">
             The inputs moved the model from <strong>{attribution.baseVolPct.toFixed(1)}%</strong> to{' '}
             <strong>{attribution.forecastVolPct.toFixed(1)}%</strong> annualized volatility.
-            Share measures how much influence each factor had. Net effect shows how much it raised or lowered the median in percentage points.
+            Share measures how much influence each factor had. Net effect shows how much it raised or lowered the median forecast.
           </p>
           <div aria-hidden="true" className="mt-3 grid grid-cols-[minmax(0,1fr)_3.75rem_4.5rem_1rem] gap-2 px-3 text-right text-xs font-semibold text-ink/65">
             <span />

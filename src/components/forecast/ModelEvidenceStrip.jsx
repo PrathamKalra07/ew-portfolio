@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react'
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const count = new Intl.NumberFormat('en-IN')
 const day = (value) => value ? dateFormat.format(new Date(`${value}T00:00:00Z`)) : ''
-const points = (value) => value == null ? '—' : `${value.toFixed(1)} pp`
+const points = (value) => value == null ? '—' : `${value.toFixed(1)}%`
 
 function ScoreMetric({ label, value, detail }) {
   return (
@@ -72,7 +72,7 @@ function ScoreResults({ score }) {
         {baselinePredictions > 0 && baselineMaePct != null && pairedModelMaePct != null && (
           <p>On the same {count.format(baselinePredictions)} forecasts, the model averaged <strong>{points(pairedModelMaePct)}</strong> error versus <strong>{points(baselineMaePct)}</strong> for the prior-20-session volatility baseline.</p>
         )}
-        <p>pp means percentage points. A 30% forecast and 40% actual volatility have a 10 pp error.</p>
+        <p>Error is the direct difference between forecast and actual volatility (e.g., a 30% forecast vs. 40% actual is a 10% error).</p>
       </div>
     </>
   )

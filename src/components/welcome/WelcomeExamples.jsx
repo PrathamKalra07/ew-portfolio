@@ -76,9 +76,9 @@ export function ForecastExample() {
       <ForecastIllustration lower={15} median={30} upper={40} actual={actual} />
       <ExampleField label="Try an actual result" value={actual} min={5} max={48} onChange={setActual} display={`${actual}% annualized`} />
       <p className={`text-sm font-bold ${inside ? 'text-emerald-200' : 'text-rose-200'}`} aria-live="polite">
-        {inside ? 'Inside range' : 'Outside range'} <span className="font-normal text-indigo-100"> / {Math.abs(actual - 30)} pp absolute error</span>
+        {inside ? 'Inside range' : 'Outside range'} <span className="font-normal text-indigo-100"> / {Math.abs(actual - 30)}% absolute error</span>
       </p>
-      <p className="welcome-formula">Absolute error = |{actual}% − 30%| = {Math.abs(actual - 30)} percentage points</p>
+      <p className="welcome-formula">Absolute error = |{actual}% − 30%| = {Math.abs(actual - 30)}%</p>
     </div>
   )
 }

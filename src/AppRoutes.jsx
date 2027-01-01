@@ -22,8 +22,8 @@ function LazyPage({ children }) {
 }
 
 function LegacyResearchRoute() {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: '/recommendations', search }} replace />
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/recommendations', search, hash }} replace />
 }
 
 export default function AppRoutes() {

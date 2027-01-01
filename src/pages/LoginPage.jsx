@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { confirmAmplifySignIn, getAmplifyUser, getSignInStepMessage, signInWithAmplify } from '../lib/amplify'
 
@@ -13,13 +12,10 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [challenge, setChallenge] = useState(null)
   const { signIn } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
 
   async function finishSignIn() {
     const user = await getAmplifyUser()
     signIn(user)
-    navigate(location.state?.from?.pathname || '/overview', { replace: true })
   }
 
   function handleNextStep(result) {

@@ -46,7 +46,7 @@ export default function MarketPulseHero({ market, accuracy, health }) {
   const stocksTracked = health?.symbols ? String(health.symbols) : null
   const panelDate = health?.latestPanelDate ?? null
   const liveOutcomes = usableLive?.predictions != null ? String(usableLive.predictions) : null
-  const maePct = usableLive?.maePct != null ? `${usableLive.maePct.toFixed(1)} pp` : null
+  const maePct = usableLive?.maePct != null ? `${usableLive.maePct.toFixed(1)}%` : null
 
   // Fallback: if no live accuracy yet, show static-but-honest cards
   const cards = usableLive
@@ -61,7 +61,7 @@ export default function MarketPulseHero({ market, accuracy, health }) {
         {
           icon: 'pulse',
           iconColor: 'text-cobalt',
-          value: usableLive.baselineMaePct != null ? `${usableLive.baselineMaePct.toFixed(1)} pp` : '—',
+          value: usableLive.baselineMaePct != null ? `${usableLive.baselineMaePct.toFixed(1)}%` : '—',
           label: 'Baseline error',
           sub: 'average error using the previous 20 sessions',
         },

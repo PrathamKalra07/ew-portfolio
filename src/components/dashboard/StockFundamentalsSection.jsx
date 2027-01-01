@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Building2, Calendar, TrendingDown, TrendingUp } from 'lucide-react'
-import { getStockFundamentals } from '../../lib/upstoxRest'
+import { getStockCompanyStats, getStockFundamentals } from '../../lib/upstoxRest'
 import DataSourceIndicator from '../DataSourceIndicator'
+import StockCompanySnapshot from './StockCompanySnapshot'
 
 const RATIO_GUIDE = {
   'P/E': {
@@ -66,10 +67,11 @@ function ratioVerdict(ratio) {
     : { text: guide.preferLower ? 'Pricier than sector' : 'Below sector avg', cls: 'bg-amber-50 text-amber-700' }
 }
 
-export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
+export default function StockFundamentalsSection({ symbol, exchange = 'NSE', instrumentKey }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [snapshot, setSnapshot] = useState({ loading: true })
   const [statementView, setStatementView] = useState('quarterly')
 
   useEffect(() => {
@@ -83,33 +85,24 @@ export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
     return () => { active = false }
   }, [symbol, exchange])
 
-  if (loading) {
-    return (
-      <section className="surface p-6">
-        <div className="h-5 w-48 animate-pulse rounded bg-mist" />
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-mist/60" />)}
-        </div>
-      </section>
-    )
-  }
+  const isin = instrumentKey?.startsWith(`${exchange}_EQ|`) ? instrumentKey.split('|')[1]
+    : exchange === 'NSE' ? data?.isin : undefined
+  const readyForSnapshot = Boolean(isin) || !loading
+  useEffect(() => {
+    if (!readyForSnapshot) return undefined
+    let active = true
+    setSnapshot({ loading: true })
+    getStockCompanyStats(symbol, exchange, isin)
+      .then(stats => { if (active) setSnapshot({ stats }) })
+      .catch(() => { if (active) setSnapshot({ failed: true }) })
+    return () => { active = false }
+  }, [symbol, exchange, isin, readyForSnapshot])
 
-  if (error || !data) {
-    return (
-      <section className="surface p-6">
-        <p className="eyebrow">Fundamentals &amp; financial history</p>
-        <p className="mt-2 text-xs font-semibold text-ink/45">
-          {error || `Fundamentals are not available for ${symbol} yet.`}
-        </p>
-      </section>
-    )
-  }
-
-  const ratios = Array.isArray(data.ratios) ? data.ratios : []
-  const quarterly = Array.isArray(data.quarterly) ? data.quarterly : []
-  const annual = Array.isArray(data.annual) ? data.annual : []
-  const actions = Array.isArray(data.corporate_actions) ? data.corporate_actions : []
-  const activeRows = statementView === 'quarterly' ? quarterly : annual
+  const ratios = Array.isArray(data?.ratios) ? data.ratios : []
+  const quarterly = Array.isArray(data?.quarterly) ? data.quarterly : []
+  const annual = Array.isArray(data?.annual) ? data.annual : []
+  const actions = Array.isArray(data?.corporate_actions) ? data.corporate_actions : []
+  const activeRows = (statementView === 'quarterly' && quarterly.length) || !annual.length ? quarterly : annual
   const maxRev = Math.max(...activeRows.map((r) => Number(r.revenue) || 0), 1)
 
   return (
@@ -120,7 +113,7 @@ export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
             <div className="flex items-center gap-2">
               <p className="eyebrow">Business health &amp; valuation</p>
               <DataSourceIndicator source="lambda" />
-              {data.sector && (
+              {data?.sector && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-cobalt/10 px-2.5 py-0.5 text-[9px] font-black text-cobalt">
                   <Building2 className="h-3 w-3" />
                   {data.sector}
@@ -129,8 +122,14 @@ export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
             </div>
             <h2 className="mt-1.5 text-lg font-black">{symbol} fundamentals &amp; earnings history</h2>
           </div>
-          {data.isin && <span className="text-[10px] font-bold text-ink/35">ISIN {data.isin}</span>}
+          {isin && <span className="text-[10px] font-bold text-ink/35">ISIN {isin}</span>}
         </div>
+
+        <StockCompanySnapshot {...snapshot} financialsLoading={loading} quarterly={quarterly} units={data?.units_in} />
+        {loading && <p role="status" className="px-5 py-4 text-xs text-ink/65">Loading ratios and financial history…</p>}
+        {!loading && (error || !data) && (
+          <p role="status" className="px-5 py-4 text-xs text-ink/65">{error || `Financial history is unavailable for ${symbol}.`}</p>
+        )}
 
         {/* Key Ratios Grid */}
         {ratios.length > 0 && (
@@ -244,7 +243,7 @@ export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
         )}
 
         {/* Corporate Actions + Company Profile */}
-        {(actions.length > 0 || data.company_profile) && (
+        {(actions.length > 0 || data?.company_profile) && (
           <div className="grid gap-4 border-t border-ink/[.07] bg-cream/40 p-5 sm:p-6 lg:grid-cols-2">
             {actions.length > 0 && (
               <div>
@@ -263,7 +262,7 @@ export default function StockFundamentalsSection({ symbol, exchange = 'NSE' }) {
                 </div>
               </div>
             )}
-            {data.company_profile && (
+            {data?.company_profile && (
               <div>
                 <p className="eyebrow">What {symbol} does</p>
                 <p className="mt-3 text-xs leading-6 text-ink/65">{data.company_profile}</p>

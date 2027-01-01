@@ -43,7 +43,7 @@ function ForecastSummary({ forecast }) {
             {newsEffectLabel != null && (
               newsEffectLabel === '0.0'
                 ? 'News made no visible difference at this precision.'
-                : `Including news ${newsEffect > 0 ? 'raised' : 'lowered'} that estimate by ${newsEffectLabel} percentage points.`
+                : `Including news ${newsEffect > 0 ? 'raised' : 'lowered'} that estimate by ${newsEffectLabel}%.`
             )}
           </>
         ) : 'A direction estimate is unavailable for this forecast.'}

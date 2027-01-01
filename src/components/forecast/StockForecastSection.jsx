@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
 import { Clock, Inbox } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useStockPrediction } from '../../hooks/usePredictions'
 import { forecastProgress, useForecastProgress, withRecordedCloses } from '../../hooks/useForecastProgress'
 import { normalizePrediction } from '../../lib/predictionsApi'
+import { stockForecastPath } from '../../lib/stockRoutes'
 import DataSourceIndicator from '../DataSourceIndicator'
 import { CandleChart, LineChart } from '../dashboard/Charts'
 import ForecastDetailPanel from './ForecastDetailPanel'
@@ -26,7 +28,7 @@ function VolatilityGap({ value, band }) {
   const above = value - band.highPct
   if (below <= 0 && above <= 0) return null
   const gap = Math.max(below, above)
-  return <div className="mt-1 text-xs text-ink/65">{gap < 0.05 ? '<0.1' : gap.toFixed(1)} pp {below > 0 ? 'below range' : 'above range'}</div>
+  return <div className="mt-1 text-xs text-ink/65">{gap < 0.05 ? '<0.1' : gap.toFixed(1)}% {below > 0 ? 'below range' : 'above range'}</div>
 }
 
 function VolatilityResult({ prediction, outcome, preview }) {
@@ -64,7 +66,7 @@ function VolatilityResult({ prediction, outcome, preview }) {
       )}
       {completed && absoluteError != null && (
         <div className="mt-1 text-xs text-ink/65">
-          Absolute error <strong>{absoluteError.toFixed(1)} pp</strong>
+          Absolute error <strong>{absoluteError.toFixed(1)}%</strong>
           {Number.isFinite(median) && ` vs. ${median.toFixed(1)}% forecast median`}
         </div>
       )}
@@ -118,7 +120,7 @@ function parseHistoryRows(history) {
   }
 }
 
-export default function StockForecastSection({ symbol: selectedSymbol, currentQuote }) {
+export default function StockForecastSection({ symbol: selectedSymbol, exchange, instrumentKey, quoteLoading, currentQuote }) {
   const stock = useStockPrediction(selectedSymbol, 5 * 60_000)
   const stockData = stock.data?.symbol === selectedSymbol ? stock.data : null
   const forecast = stockData?.latest
@@ -136,8 +138,26 @@ export default function StockForecastSection({ symbol: selectedSymbol, currentQu
     !outcomeByDate.has(asOfDate) || (direction.status === 'available' && !direction.outcomeStatus)
     || direction.outcomeStatus === 'pending'
   )).map(({ asOfDate }) => asOfDate).filter(Boolean).sort()
-  const progress = useForecastProgress(selectedSymbol, pendingDates[0])
+  const progress = useForecastProgress(exchange === 'NSE' ? selectedSymbol : '', pendingDates[0])
   const progressData = withRecordedCloses(progress.data, outcomeForecasts)
+
+  if (exchange === 'BSE') {
+    const isin = instrumentKey?.startsWith('BSE_EQ|') ? instrumentKey.split('|')[1] : null
+    const matchingForecast = isin && forecast?.instrumentKey === `NSE_EQ|${isin}`
+    return (
+      <section className="surface p-5 sm:p-6">
+        <h2 className="text-lg font-black">{selectedSymbol} forecast</h2>
+        <p className="mt-2 text-sm text-ink/65">SmartNifty forecasts use NSE prices.</p>
+        {matchingForecast ? (
+          <Link to={stockForecastPath(selectedSymbol)} className="mt-3 inline-block text-sm font-bold text-cobalt hover:underline">Open NSE forecast</Link>
+        ) : (
+          <p className="mt-2 text-sm text-ink/65">
+            {stock.loading || quoteLoading ? 'Checking for a matching NSE forecast…' : 'A forecast for the matching NSE listing is unavailable.'}
+          </p>
+        )}
+      </section>
+    )
+  }
 
   return (
     <>

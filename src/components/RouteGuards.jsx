@@ -15,7 +15,11 @@ export function ProtectedRoute() {
 
 export function GuestRoute() {
   const { status } = useAuth()
+  const { state } = useLocation()
   if (status === 'checking') return <LoadingScreen />
-  if (status === 'signedIn') return <Navigate to="/overview" replace />
+  if (status === 'signedIn') {
+    const from = state?.from
+    return <Navigate to={from || '/overview'} replace state={from?.state} />
+  }
   return <Outlet />
 }

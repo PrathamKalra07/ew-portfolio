@@ -1,4 +1,5 @@
 import { getAmplifySession } from './amplify'
+import { queuedJsonFetch } from './httpClient'
 
 const baseUrl = String(import.meta.env.VITE_WATCHLIST_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const watchlistIdKey = 'portfolio.defaultWatchlistId'
@@ -10,7 +11,7 @@ async function request(path, options = {}) {
   const token = session.tokens?.accessToken?.toString()
   if (!token) throw new Error('Your session is unavailable. Please sign in again.')
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const { ok, status, payload } = await queuedJsonFetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
       Accept: 'application/json',
@@ -18,11 +19,10 @@ async function request(path, options = {}) {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
-  })
-  const payload = response.status === 204 ? null : await response.json().catch(() => null)
-  if (!response.ok) {
+  }, { cacheTtlMs: 10000, invalidatePrefix: '/watchlists' })
+  if (!ok) {
     const requestId = payload?.request_id ? ` [Request ${payload.request_id}]` : ''
-    throw new Error(`${payload?.error || payload?.message || `Watchlist request failed (${response.status}).`}${requestId}`)
+    throw new Error(`${payload?.error || payload?.message || `Watchlist request failed (${status}).`}${requestId}`)
   }
   return payload?.data ?? payload
 }

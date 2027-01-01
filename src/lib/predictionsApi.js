@@ -1,4 +1,5 @@
 import { getAmplifySession } from './amplify'
+import { queuedJsonFetch } from './httpClient'
 
 const CACHE_TTL_MS = 5 * 60 * 1000
 const MAX_PREDICTION_SYMBOLS = 100
@@ -171,6 +172,8 @@ export function normalizePrediction(row) {
       cutoffUtc: direction.cutoff_utc ?? null,
       newsObserved: direction.news_observed ?? null,
       newsEffectPp: toFiniteNumber(direction.news_effect_pp),
+      shockAdjustmentPct: toFiniteNumber(direction.shock_adjustment_pp),
+      shockCatalyst: direction.shock_catalyst && typeof direction.shock_catalyst === 'object' ? direction.shock_catalyst : null,
       newsEvidence: Array.isArray(direction.news_evidence) ? direction.news_evidence : null,
       drivers: normalizeDirectionDrivers(direction.drivers),
     },
@@ -196,18 +199,17 @@ async function cachedGet(path, { refresh = false } = {}) {
   }
 
   const promise = (async () => {
-    const response = await fetch(`${baseUrl}${path}`, {
+    const { ok, status, payload } = await queuedJsonFetch(`${baseUrl}${path}`, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${token}`,
       },
-    })
-    const payload = await response.json().catch(() => null)
-    if (!response.ok) {
-      const message = payload?.error || payload?.message || `Predictions request failed (${response.status}).`
+    }, { cacheTtlMs: 0 })
+    if (!ok) {
+      const message = payload?.error || payload?.message || `Predictions request failed (${status}).`
       const error = new Error(payload?.hint ? `${message} (${payload.hint})` : message)
-      error.status = response.status
+      error.status = status
       error.hint = payload?.hint || ''
       throw error
     }

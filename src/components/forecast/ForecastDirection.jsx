@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, ChevronDown, Zap } from 'lucide-react'
 
 const articleTime = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
@@ -49,7 +49,7 @@ function DirectionDrivers({ drivers }) {
                 {effects.map(({ key, effectPp }) => (
                   <li key={key} className="flex justify-between gap-2">
                     <span>{driverLabels[key] || driverLabels.other}</span>
-                    <span className={`shrink-0 font-bold tabular-nums ${tone}`}>{effectPp > 0 ? '+' : ''}{effectPp.toFixed(1)} pp</span>
+                    <span className={`shrink-0 font-bold tabular-nums ${tone}`}>{effectPp > 0 ? '+' : ''}{effectPp.toFixed(1)}%</span>
                   </li>
                 ))}
               </ul>
@@ -130,12 +130,46 @@ function DirectionNews({ direction }) {
             </div>
             <div>
               <dt className="text-xs text-ink/70">News effect</dt>
-              <dd className="mt-1 font-black tabular-nums">{displayEffect > 0 ? '+' : ''}{displayEffect.toFixed(1)} pp</dd>
+              <dd className="mt-1 font-black tabular-nums">{displayEffect > 0 ? '+' : ''}{displayEffect.toFixed(1)}%</dd>
             </div>
           </dl>
           <p className="mt-2 text-xs leading-5 text-ink/65">
-            Same model and price inputs in both runs. The change is in percentage points of the higher-close probability.
+            Same model and price inputs in both runs. Shows how much news shifted the higher-close chance.
           </p>
+          {direction.shockCatalyst && direction.shockAdjustmentPct != null && Math.abs(direction.shockAdjustmentPct) >= 0.05 && (
+            <div
+              className={`mt-3 rounded-xl border p-3 text-xs leading-5 ${
+                direction.shockAdjustmentPct < 0
+                  ? 'border-rose-300/70 bg-rose-50/70 text-rose-950'
+                  : 'border-emerald-300/70 bg-emerald-50/70 text-emerald-950'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                {direction.shockAdjustmentPct < 0
+                  ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
+                  : <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />}
+                <span>
+                  High-impact {direction.shockCatalyst.scope === 'sector' ? 'sector ' : ''}event adjustment:{' '}
+                  {direction.shockAdjustmentPct > 0 ? '+' : ''}{direction.shockAdjustmentPct.toFixed(1)}%
+                </span>
+                {direction.shockCatalyst.catalyst_type && (
+                  <span className="ml-auto rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink/70">
+                    {direction.shockCatalyst.catalyst_type.replace('_', ' ')}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 font-semibold">
+                {/^https?:\/\//i.test(direction.shockCatalyst.url || '') ? (
+                  <a href={direction.shockCatalyst.url} target="_blank" rel="noreferrer" className="hover:underline">
+                    {direction.shockCatalyst.title}
+                  </a>
+                ) : direction.shockCatalyst.title}
+              </p>
+              <p className="mt-0.5 text-[11px] opacity-75">
+                {[direction.shockCatalyst.source, timestamp(direction.shockCatalyst.published_at)].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+          )}
         </>
       ) : (
         <p className="mt-1.5 text-sm text-ink/65">The news impact estimate is unavailable for this forecast.</p>

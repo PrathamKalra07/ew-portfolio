@@ -6,7 +6,6 @@ const links = [
   { path: '/overview', label: 'Overview', icon: 'overview' },
   { path: '/portfolio', label: 'Portfolio', icon: 'portfolio' },
   { path: '/news', label: 'News', icon: 'news' },
-  { path: '/recommendations', label: 'Forecasts', icon: 'forecast' },
   { path: '/workbench', label: 'Workbench', icon: 'workbench' },
   { path: '/settings', label: 'Settings', icon: 'settings' },
 ]

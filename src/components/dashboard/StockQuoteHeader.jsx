@@ -4,7 +4,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 const quoteTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
 
-export default function StockQuoteHeader({ symbol, exchange, name, quote, updatedAt, live, loading, action }) {
+export default function StockQuoteHeader({ symbol, exchange, name, quote, updatedAt, live, loading, action, children }) {
   const change = quote?.changePercent
   const source = live ? 'fargate' : quote?.source === 'demo' ? 'demo' : quote ? 'lambda' : null
 
@@ -36,6 +36,7 @@ export default function StockQuoteHeader({ symbol, exchange, name, quote, update
           {action && <div className="mt-3 flex sm:justify-end">{action}</div>}
         </div>
       </div>
+      {children}
     </header>
   )
 }

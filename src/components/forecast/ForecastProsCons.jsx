@@ -59,8 +59,8 @@ export function forecastConsiderations(forecast, recentReturn) {
         `The model puts that chance at ${pct(direction.flatOrLowerPct)}.`])
     }
     const newsEffect = direction.newsEffectPp
-    if (newsEffect >= 0.05) pros.push(['News strengthened the outlook', `Including the indexed coverage raised the estimated chance of a higher close by ${newsEffect.toFixed(1)} percentage points.`])
-    if (newsEffect <= -0.05) cons.push(['News weakened the outlook', `Including the indexed coverage lowered the estimated chance of a higher close by ${Math.abs(newsEffect).toFixed(1)} percentage points.`])
+    if (newsEffect >= 0.05) pros.push(['News strengthened the outlook', `Including the indexed coverage raised the estimated chance of a higher close by ${newsEffect.toFixed(1)}%.`])
+    if (newsEffect <= -0.05) cons.push(['News weakened the outlook', `Including the indexed coverage lowered the estimated chance of a higher close by ${Math.abs(newsEffect).toFixed(1)}%.`])
   }
 
   if (Number.isFinite(recentReturn) && Math.abs(recentReturn) >= 0.05) {

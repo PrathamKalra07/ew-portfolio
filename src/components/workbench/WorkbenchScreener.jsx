@@ -11,7 +11,7 @@ const metrics = {
   medianPct: 'Annualized forecast volatility (%)',
   expectedMove5dPct: 'Typical five-session swing (%)',
   movePct: 'Market session move (%)',
-  bandWidth: 'Forecast range width (pp)',
+  bandWidth: 'Forecast range width (%)',
 }
 const sorts = {
   high: ['medianPct', -1], low: ['medianPct', 1], turnover: ['turnoverCr', -1], move: ['movePct', -1], symbol: ['symbol', 1],

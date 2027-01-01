@@ -1,4 +1,5 @@
 import { getAmplifySession } from './amplify'
+import { queuedJsonFetch } from './httpClient'
 
 const baseUrl = String(import.meta.env.VITE_NEWS_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -8,13 +9,12 @@ async function request(path) {
   const token = session.tokens?.accessToken?.toString() || session.tokens?.idToken?.toString()
   if (!token) throw new Error('Your session is unavailable. Please sign in again.')
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const { ok, status, payload } = await queuedJsonFetch(`${baseUrl}${path}`, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-  })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) {
+  }, { cacheTtlMs: 30000 })
+  if (!ok) {
     const requestId = payload?.request_id ? ` [Request ${payload.request_id}]` : ''
-    throw new Error(`${payload?.error || payload?.message || `News request failed (${response.status}).`}${requestId}`)
+    throw new Error(`${payload?.error || payload?.message || `News request failed (${status}).`}${requestId}`)
   }
   return payload?.data ?? payload ?? {}
 }
@@ -51,6 +51,7 @@ function normalizeArticle(row, index) {
     url: safeHttpUrl(row.url ?? row.article_url ?? row.link),
     source: row.source_name ?? row.source ?? row.publisher ?? row.provider ?? 'Market news',
     publishedAt,
+    sectors: asArray(row.sectors).filter((sector) => sector?.key && typeof sector.label === 'string'),
     sentimentLabel: String(row.sentiment_label ?? row.sentimentLabel ?? sentiment.label ?? '').toLowerCase(),
     sentimentScore: Number.isFinite(score) ? score : null,
     instruments,
@@ -63,6 +64,8 @@ function normalizeArticles(payload) {
   return {
     articles: rows.map(normalizeArticle),
     coverageStatus: container?.coverage_status ?? payload?.coverage_status ?? null,
+    collectionStatus: container?.collection_status ?? null,
+    sector: container?.sector ?? null,
     nextCursor: container?.next_cursor ?? container?.nextCursor ?? container?.pagination?.next_cursor ?? payload?.next_cursor ?? payload?.meta?.next_cursor ?? null,
   }
 }
@@ -84,9 +87,11 @@ export async function getWatchlistNews(watchlistId, { limit = 20, cursor } = {})
   return normalizeArticles(await request(`/news/watchlists/${encodeURIComponent(watchlistId)}?${articleQuery(limit, cursor)}`))
 }
 
-export async function getStockNews(instrumentKey, { limit = 20, cursor } = {}) {
+export async function getStockNews(instrumentKey, { limit = 20, cursor, view = 'company' } = {}) {
   if (!instrumentKey) throw new Error('Choose a stock to load its news.')
-  return normalizeArticles(await request(`/news/stocks/${encodeURIComponent(instrumentKey)}?${articleQuery(limit, cursor)}`))
+  const params = new URLSearchParams(articleQuery(limit, cursor))
+  if (view === 'sector') params.set('view', view)
+  return normalizeArticles(await request(`/news/stocks/${encodeURIComponent(instrumentKey)}?${params.toString()}`))
 }
 
 export async function getStockSentiment(instrumentKey, days = 30) {
