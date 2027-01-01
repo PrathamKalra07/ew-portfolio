@@ -157,6 +157,7 @@ export function normalizePrediction(row) {
     modelVersion: row.model_version || null,
     predictedAtUtc: row.predicted_at_utc || null,
     attribution: normalizeAttribution(row.attribution),
+    aiBrief: row.ai_brief && typeof row.ai_brief === 'object' ? row.ai_brief : null,
     direction: {
       status: direction.status === 'available' && upPct !== null && flatOrLowerPct !== null
         ? 'available' : direction.status === 'unavailable' ? 'unavailable' : 'pending',
